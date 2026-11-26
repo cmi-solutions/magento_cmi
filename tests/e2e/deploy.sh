@@ -30,4 +30,7 @@ tar -C "$here" -cf - bootstrap.php configure.php harness.php admin-acl.php upgra
   | docker exec -i "$container" sh -c 'mkdir -p /cmi-tests && tar -C /cmi-tests -xf -'
 
 docker exec -u www-data "$container" sh -c 'cd /var/www/html && php bin/magento module:enable CMI_Payment -q && php bin/magento setup:upgrade --keep-generated -q && rm -rf generated/code/CMI generated/metadata/* var/view_preprocessed pub/static/frontend pub/static/adminhtml && php bin/magento cache:flush -q'
+# Magento runs as www-data: anything a root command left in its writable folders would stop it
+# from generating classes (factories, proxies) on the fly.
+docker exec "$container" chown -R www-data:www-data /var/www/html/generated /var/www/html/var /var/www/html/pub/static /var/www/html/app/etc
 echo "deployed to $service"
