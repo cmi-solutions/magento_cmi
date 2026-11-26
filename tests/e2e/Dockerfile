@@ -4,6 +4,8 @@ ARG PHP_VERSION=8.4
 FROM php:${PHP_VERSION}-apache
 
 ARG MAGENTO_VERSION=2.4.8-p5
+# Older Magento releases: their root Composer plugins predate Composer 2 ("--no-plugins").
+ARG COMPOSER_FLAGS=""
 
 # Only HTTPS leaves some networks: Debian's mirrors over https.
 RUN sed -i 's#http://deb.debian.org#https://deb.debian.org#g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || true; \
@@ -36,7 +38,7 @@ RUN curl -fsSL "https://codeload.github.com/magento/magento2/tar.gz/refs/tags/${
     && rm -rf /var/www/html/dev/tests \
     && find /var/www/html/app/code -type d -name Test -prune -exec rm -rf {} + \
     && cd /var/www/html \
-    && COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-dev --no-interaction --no-progress --prefer-dist \
+    && COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 composer install --no-dev --no-interaction --no-progress --prefer-dist $COMPOSER_FLAGS \
     && rm -rf /root/.composer/cache /root/.cache \
     && chown -R www-data:www-data /var/www/html
 

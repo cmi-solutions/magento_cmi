@@ -1,12 +1,11 @@
 # Test bench
 
-Three Magento shops and a mock of CMI, to test the module end to end without CMI credentials:
+Two Magento shops (the lowest and highest version of this branch's package) and a mock of CMI, to test the module end to end without CMI credentials:
 
 | Service | Address | |
 | --- | --- | --- |
 | `m249` | http://localhost:8091 (admin: `/admin`) | Magento 2.4.9, PHP 8.5, MySQL 8.4 |
-| `m248` | http://localhost:8092 (admin: `/admin`) | Magento 2.4.8-p5, PHP 8.4, MySQL 8.4 |
-| `m246` | http://localhost:8093 (admin: `/admin`) | Magento 2.4.6-p15, PHP 8.1, MariaDB 10.11 |
+| `m240` | http://localhost:8094 (admin: `/admin`) | Magento 2.4.0-p1, PHP 7.4, MariaDB 10.4 |
 | `cmi-app` | http://localhost:8090/fim/est3Dgate | mock payment page (Approve / Decline / Cancel) |
 | `cmi` | https://cmi.test/fim/api (inside the network) | mock XML API, HTTPS with a local CA the shops trust |
 
@@ -20,13 +19,13 @@ The mock signs callbacks with the module's own signature code and keeps its tran
 
 ```
 cd tests/e2e
-docker compose up -d --build     # first start builds the three images (several minutes each)
-./install.sh m249                # once per shop: installs Magento (also m248, m246)
-./run.sh                         # deploy the working tree, configure, run every scenario on the three shops
+docker compose up -d --build     # first start builds the two images (several minutes each)
+./install.sh m249                # once per shop: installs Magento (also m240)
+./run.sh                         # deploy the working tree, configure, run every scenario on both shops
 ./run.sh m249                    # one shop
 docker compose exec -u www-data m249 php /cmi-tests/harness.php manual currency   # some scenarios
 CMI_PACKAGE=/path/to/cmi_magento_v2.0.0.zip ./run.sh   # test a release zip instead of the working tree
-CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip ./upgrade.sh m246   # upgrade test from 1.4.7
+CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip ./upgrade.sh m240   # upgrade test from 1.4.7
 docker compose down -v           # remove everything
 ```
 
@@ -56,6 +55,6 @@ docker compose down -v           # remove everything
 | `settings-hosts` | only CMI's https hosts accepted for its addresses, unless the deployment allows others |
 | `encoded-oid` | an OrderId rewritten with HTML entities keeps its signature but resolves only to its own order; malformed OrderIds refused |
 
-`admin-acl.php` (run in a shop: `docker compose exec -u www-data m249 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can. On `m246`, Magento 2.4.6's admin pages fail in developer mode with the `fr_FR` locale and the image's ICU 76 (core `Calendar.php`): run it after `php bin/magento config:set general/locale/code en_US`.
+`admin-acl.php` (run in a shop: `docker compose exec -u www-data m249 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can. On Magento 2.4.6 and older's admin pages fail in developer mode with the `fr_FR` locale and the image's ICU 76 (core `Calendar.php`): run it after `php bin/magento config:set general/locale/code en_US`.
 
 `upgrade.sh` removes version 2 and its data from a shop, installs 1.4.7 with 1.x settings (plain-text secrets, a website-level Client ID) and two 1.x orders, then updates as the README says (delete `app/code/cmi/cmiecom`, install 2.0.0, `setup:upgrade`) and checks the settings migration, the order statuses, Check CMI on the order paid with 1.x, and a 1.x payment answered by CMI after the update at the 1.x callback address.

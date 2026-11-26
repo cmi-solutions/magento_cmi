@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Copy the module into a bench shop (app/code/CMI/Payment), trust the mock CMI's HTTPS
 # certificate, copy the bench scripts, and run Magento's setup:upgrade.
-# Usage: tests/e2e/deploy.sh m249|m248|m246
+# Usage: tests/e2e/deploy.sh m249|m240
 #   CMI_PACKAGE=path/to/cmi_magento_vX.Y.Z.zip  install that release zip, unpacked in Magento's root
 #   (otherwise)                                  copy the working tree
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
-service="${1:?m249, m248 or m246}"
+service="${1:?m249 or m240}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 cd "$here"

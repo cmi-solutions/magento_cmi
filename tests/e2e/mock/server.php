@@ -68,7 +68,7 @@ function postToShop(string $url, array $fields): array
     ]);
     $body = (string) curl_exec($curl);
     $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
+
 
     return ['status' => $status, 'body' => trim($body)];
 }

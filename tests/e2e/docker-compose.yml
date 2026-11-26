@@ -1,4 +1,4 @@
-# Test bench: Magento 2.4.9 (PHP 8.5), 2.4.8-p5 (PHP 8.4) and 2.4.6-p15 (PHP 8.1) with a mock
+# Test bench of the version_2.4 package: Magento 2.4.9 (PHP 8.5) and 2.4.0-p1 (PHP 7.4) with a mock
 # of CMI (payment page + XML API over HTTPS). See tests/e2e/README.md.
 name: cmi-magento-e2e
 
@@ -9,7 +9,7 @@ x-magento: &magento
     CMI_BENCH: "1"
 
 services:
-  # MySQL 8.4 for Magento 2.4.8 and 2.4.9.
+  # MySQL 8.4 for Magento 2.4.9.
   mysql:
     image: mysql:8.4
     environment:
@@ -21,12 +21,12 @@ services:
       interval: 5s
       retries: 40
 
-  # MariaDB 10.11 for Magento 2.4.6 (it does not support MySQL 8.4).
+  # MariaDB 10.4 for Magento 2.4.0 (it does not support MySQL 8.4).
   mariadb:
-    image: mariadb:10.11
+    image: mariadb:10.4
     environment:
       MARIADB_ROOT_PASSWORD: root
-      MARIADB_DATABASE: m246
+      MARIADB_DATABASE: m240
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect"]
       interval: 5s
@@ -46,37 +46,24 @@ services:
     ports:
       - "8091:80"
 
-  m248:
+  m240:
     <<: *magento
     build:
       context: .
       args:
-        PHP_VERSION: "8.4"
-        MAGENTO_VERSION: "2.4.8-p5"
-    image: cmi-bench/magento:2.4.8-p5
-    depends_on:
-      mysql:
-        condition: service_healthy
-    ports:
-      - "8092:80"
-
-  m246:
-    <<: *magento
-    build:
-      context: .
-      args:
-        PHP_VERSION: "8.1"
-        MAGENTO_VERSION: "2.4.6-p15"
-    image: cmi-bench/magento:2.4.6-p15
+        PHP_VERSION: "7.4"
+        MAGENTO_VERSION: "2.4.0-p1"
+        COMPOSER_FLAGS: "--no-plugins"
+    image: cmi-bench/magento:2.4.0-p1
     depends_on:
       mariadb:
         condition: service_healthy
     ports:
-      - "8093:80"
+      - "8094:80"
 
   # Mock of CMI: payment page (/fim/est3Dgate) and XML API (/fim/api), plain HTTP inside.
   cmi-app:
-    image: cmi-bench/magento:2.4.8-p5
+    image: cmi-bench/magento:2.4.9
     working_dir: /app
     entrypoint: ["php", "-S", "0.0.0.0:8000", "/app/mock/server.php"]
     # The customer's browser opens the payment page here (http://localhost:8090/fim/est3Dgate).
@@ -91,7 +78,7 @@ services:
       CMI_API_USER: apiuser
       CMI_API_PASSWORD: apipass
       # The shops as seen from inside the network (callbacks).
-      SHOP_HOSTS: "localhost:8091=m249:80,localhost:8092=m248:80,localhost:8093=m246:80"
+      SHOP_HOSTS: "localhost:8091=m249:80,localhost:8094=m240:80"
 
   # HTTPS in front of the mock (the module only calls an https:// API).
   cmi:

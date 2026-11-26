@@ -6,13 +6,16 @@ Updating from version 1.x (`cmi_cmiecom`)? Read [Update from version 1.x](#updat
 
 ## Which version do I need?
 
-| Your Magento | Module |
-| --- | --- |
-| Magento Open Source or Adobe Commerce **2.4.6 to 2.4.9** (PHP 8.1 to 8.5) | **2.0.0** (this repository) |
-| Magento 2.3.x, 2.4.0 to 2.4.5 | 1.4.7, no longer updated |
-| Magento 1 | a separate module (coming) |
+There is one package per group of Magento versions. Download the one matching your shop from the **[releases](https://github.com/cmi-solutions/magento_cmi/releases)**: Magento (Composer) refuses to install a package made for other versions.
 
-Tested on Magento 2.4.9 (PHP 8.5), 2.4.8-p5 (PHP 8.4) and 2.4.6-p15 (PHP 8.1).
+| Your Magento | PHP | Branch | Release | File to download |
+| --- | --- | --- | --- | --- |
+| 2.4.0 to 2.4.9 | 7.3, 7.4, 8.1 to 8.5 | [`version_2.4`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.4) | `v2.0.0-magento2.4` | `cmi_magento_v2.0.0-magento2.4.zip` |
+| 2.3.0 to 2.3.7 | 7.1 to 7.4 | [`version_2.3`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.3) | `v2.0.0-magento2.3` | `cmi_magento_v2.0.0-magento2.3.zip` |
+| 2.0.0 to 2.2.x | 5.6 to 7.1 | [`version_2.0`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.0) | `v2.0.0-magento2.0` | `cmi_magento_v2.0.0-magento2.0.zip` |
+| Magento 1 | | a separate module (coming) | | |
+
+This branch is the **Magento 2.4.0 to 2.4.9** package, tested on Magento 2.4.9 (PHP 8.5), 2.4.8-p5 (PHP 8.4), 2.4.6-p15 (PHP 8.1), 2.4.4-p13 (PHP 8.1) and 2.4.0-p1 (PHP 7.4).
 
 ## Features
 

@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # Install Magento in a bench shop (first start only), without sample data and without a search
 # engine (the search modules are disabled: checkout, orders and the admin don't need them).
-# Usage: tests/e2e/install.sh m249|m248|m246
+# Usage: tests/e2e/install.sh m249|m240
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
-service="${1:?m249, m248 or m246}"
+service="${1:?m249 or m240}"
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 case "$service" in
   m249) port=8091; db_host=mysql ;;
-  m248) port=8092; db_host=mysql ;;
-  m246) port=8093; db_host=mariadb ;;
+  m240) port=8094; db_host=mariadb ;;
   *) echo "unknown shop $service" >&2; exit 1 ;;
 esac
 
