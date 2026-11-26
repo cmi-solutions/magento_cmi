@@ -43,5 +43,7 @@ jobs:
       - name: Magento coding standard
         run: |
           mkdir standard && cd standard
+          composer init --no-interaction --name=cmi/coding-standard
+          composer config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
           composer require --no-interaction --no-progress magento/magento-coding-standard
           vendor/bin/phpcs --standard=Magento2 --severity=10 --extensions=php,phtml --ignore=*/tests/*,*/tools/* ../module
