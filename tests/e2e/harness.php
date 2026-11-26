@@ -97,7 +97,9 @@ function fresh(): void
 {
     $repository = get(\Magento\Sales\Model\OrderRepository::class);
     $reflection = new ReflectionProperty($repository, 'registry');
-    $reflection->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) {
+        $reflection->setAccessible(true);
+    }
     $reflection->setValue($repository, []);
 }
 

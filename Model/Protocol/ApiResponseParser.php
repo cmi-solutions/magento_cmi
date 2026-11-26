@@ -17,7 +17,7 @@ namespace CMI\Payment\Model\Protocol;
  * Returns a flat array of the known fields, plus HISTORY: one line per transaction of the
  * OrderId (ORDERHISTORY). No Magento call in here.
  */
-final class ApiResponseParser
+class ApiResponseParser
 {
     private const FIELDS = ['Response', 'ProcReturnCode', 'ErrMsg', 'OrderId', 'TransId', 'HostRefNum', 'AuthCode'];
 

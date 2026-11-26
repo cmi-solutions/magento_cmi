@@ -20,7 +20,7 @@ namespace CMI\Payment\Model\Payment;
  * ORDERSTATUS / ORDERHISTORY queries, that the transaction exists and is this order's own.
  * No Magento call in here.
  */
-final class TransactionGuard
+class TransactionGuard
 {
     public const OWNED = 'owned';
     public const FOREIGN = 'foreign';

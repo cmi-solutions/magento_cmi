@@ -66,6 +66,10 @@ foreach (['Awaiting CMI payment', 'CMI payment declined', 'CMI payment authorize
     $texts[$label] = true;
 }
 unset($texts['%1'], $texts['']);
+// Magento's own texts, translated by Magento's language packs: the module must not override them.
+foreach (['Place Order'] as $core) {
+    unset($texts[$core]);
+}
 ksort($texts);
 
 if (in_array('--missing', $argv, true)) {

@@ -125,7 +125,6 @@ Message,Message
 "Payment setup","Configuration du paiement"
 "Payment successful","Paiement réussi"
 "Payment title","Titre du moyen de paiement"
-"Place Order","Passer la commande"
 "Pre-authorization confirmed and captured on CMI (TransId: %1).","Pré-autorisation confirmée et encaissée chez le CMI (TransId : %1)."
 "Pre-authorization voided on CMI (TransId: %1).","Pré-autorisation annulée chez le CMI (TransId : %1)."
 "Production (real payments)","Production (paiements réels)"

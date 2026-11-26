@@ -20,7 +20,7 @@ class HttpsUrl extends Value
     public function beforeSave()
     {
         $value = trim((string) $this->getValue());
-        if ($value !== '' && (!preg_match('#^https://[^\s/?#]+#i', $value) || filter_var($value, FILTER_VALIDATE_URL) === false)) {
+        if ($value !== '' && (!preg_match('~^https://[^\s/?#]+~i', $value) || filter_var($value, FILTER_VALIDATE_URL) === false)) {
             throw new ValidatorException(__('The CMI addresses must start with https:// (%1).', $value));
         }
         $this->setValue($value);

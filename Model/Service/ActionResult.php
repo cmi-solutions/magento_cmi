@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace CMI\Payment\Model\Service;
 
 /** Outcome of an operation on a CMI payment (Confirm, Void, Refund, Check CMI). */
-final class ActionResult
+class ActionResult
 {
     /** @var bool */
     public $success;

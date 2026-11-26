@@ -16,7 +16,7 @@ namespace CMI\Payment\Model\Protocol;
  *
  * No Magento call in here, so the unit tests run this exact code.
  */
-final class CmiProtocol
+class CmiProtocol
 {
     public const OID_MAX_LENGTH = 64;
 

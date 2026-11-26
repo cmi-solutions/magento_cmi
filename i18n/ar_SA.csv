@@ -125,7 +125,6 @@ Message,الرسالة
 "Payment setup","إعداد الدفع"
 "Payment successful","تم الدفع بنجاح"
 "Payment title","عنوان وسيلة الدفع"
-"Place Order","تأكيد الطلب"
 "Pre-authorization confirmed and captured on CMI (TransId: %1).","تم تأكيد التفويض المسبق وتحصيله لدى CMI (TransId: %1)."
 "Pre-authorization voided on CMI (TransId: %1).","تم إلغاء التفويض المسبق لدى CMI (TransId: %1)."
 "Production (real payments)","الإنتاج (دفعات حقيقية)"

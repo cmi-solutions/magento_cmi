@@ -21,7 +21,7 @@ namespace CMI\Payment\Model\Payment;
  * A rate is "charged currency per 1 unit of the other currency" (e.g. 10.8 MAD for 1 EUR).
  * No Magento call in here.
  */
-final class Amounts
+class Amounts
 {
     public const MAD = 'MAD';
     public const MAD_NUMERIC = '504';

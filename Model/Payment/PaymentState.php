@@ -18,7 +18,7 @@ namespace CMI\Payment\Model\Payment;
  * status, which also describes shipping and the rest of the shop's workflow.
  * No Magento call in here.
  */
-final class PaymentState
+class PaymentState
 {
     /** Sent to CMI, no answer yet. */
     public const INITIATED = 'initiated';
