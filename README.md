@@ -139,6 +139,8 @@ Your shop must use **HTTPS** and be **reachable from the internet** (not behind 
 
 With the Complete Kit, an order left **Awaiting CMI payment** is checked with CMI about 15 minutes, 1 h 15 and 7 h 15 after the customer was sent to CMI, by Magento's cron (job `cmi_payment_pending_checks`, every 5 minutes): make sure [Magento's cron](https://experienceleague.adobe.com/en/docs/commerce-operations/configuration-guide/cli/configure-cron-jobs) runs. A pre-authorized payment moves the order to **CMI payment authorized (to confirm)**, a captured one invoices it, and an order still not paid at the last check is cancelled. These checks only read CMI's records: they never confirm, void or refund.
 
+**Capture check.** In automatic confirmation, CMI captures a payment only when it receives the shop's answer to its callback. If that answer never reached CMI (for example the callback timed out), the order would be invoiced while the money is only reserved. So with the Complete Kit, every payment captured from a callback is checked with CMI about 5 minutes later (then 1 h and 6 h later if CMI can't be reached): a payment still only pre-authorized is captured through the CMI API, and one that can't be captured puts the order **On Hold** with a comment, so that it is not shipped unpaid. To answer CMI's callback quickly, turn on **Stores > Configuration > Sales > Sales Emails > General Settings > Asynchronous sending**.
+
 Magento itself also cancels orders left in Pending Payment for 8 hours (Stores > Configuration > Sales > Sales > Orders Cron Settings > Pending Payment Order Lifetime).
 
 ## Update from version 1.x

@@ -51,6 +51,9 @@ A major update, rewritten from version 1.4.7 (`cmi_cmiecom`) with the features o
 ### Fixes and security
 
 - A callback with a wrong signature is refused and never changes the order. Signatures are compared in constant time, with the store key of the order's own website.
+- The module acts only on the values CMI signed (HTML entities decoded, as in CMI's signature), so a signed result rewritten with entities can't point to another order; a malformed OrderId is refused.
+- In automatic confirmation, every approval of a payment not yet known as captured is answered `ACTION=POSTAUTH`, also when a copy of CMI's result (the customer's browser receives the same signed fields) arrived first. With the Complete Kit, a capture check confirms with CMI that the payment was captured, captures it through the API when CMI only pre-authorized it, and puts the order on hold when it can't.
+- Magento's Void button only requires the right to view orders: voiding a CMI payment with it now requires the right to cancel orders.
 - The amount and the currency approved by CMI are checked against those sent before an order is marked paid, including for payments started with 1.x just before the update.
 - A late or repeated message from CMI can no longer change an order that was already paid, authorized, voided or refunded, and a callback and the customer's return arriving at the same time are processed one after the other.
 - The CMI API is called over verified HTTPS only, with every XML value escaped, and its answer is checked: 1.x sent the API password in an unescaped XML and ignored the answer.

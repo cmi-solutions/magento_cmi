@@ -218,6 +218,58 @@ class TransactionManager
         return PaymentState::preauthWarningDays($preauthAt, time());
     }
 
+    /**
+     * Capture check (Complete Kit, automatic confirmation): the callback was answered
+     * ACTION=POSTAUTH and the order invoiced, but CMI only captures when CMI itself received that
+     * answer (it may have timed out, or gone to a copy of the result). Reads CMI's state; a
+     * payment still only pre-authorized is captured through the API. The caller holds the lock.
+     *
+     * @return string captured | captured_now | retry | not_captured
+     */
+    public function verifyCapture(Transaction $transaction, bool $lastCheck): string
+    {
+        try {
+            $status = $this->api->request('ORDERSTATUS', $transaction);
+        } catch (ApiException $e) {
+            $this->repository->log($transaction, Repo::LOG_WARNING, $this->t('Capture check: CMI could not be reached (%1).', $e->getMessage()));
+
+            return $lastCheck ? 'not_captured' : 'retry';
+        }
+        $verified = $this->verify($transaction, $status);
+        if ($verified instanceof ActionResult) {
+            return $verified->code === 'verification_failed' && !$lastCheck ? 'retry' : 'not_captured';
+        }
+        $transStat = (string) $status['TRANS_STAT'];
+        $transaction->setData('trans_stat', substr($transStat, 0, 8));
+        $this->repository->save($transaction);
+        if (PaymentState::isCapturedTransStat($transStat)) {
+            $this->repository->log($transaction, Repo::LOG_INFO, $this->t('Capture check: CMI confirms the payment is captured.'));
+
+            return 'captured';
+        }
+        if ($transStat === 'A') {
+            $answer = $this->call('PostAuth', $transaction);
+            if (is_array($answer) && ($answer['Response'] ?? '') === 'Approved') {
+                $transaction->addOwnIds($answer);
+                $transaction->setData('trans_stat', 'C');
+                $this->repository->save($transaction);
+                $this->repository->log($transaction, Repo::LOG_WARNING, $this->t('Capture check: CMI had only pre-authorized the payment (the answer ACTION=POSTAUTH had not reached CMI). It was captured through the CMI API (TransId: %1).', $this->na((string) ($answer['TransId'] ?? ''))));
+
+                return 'captured_now';
+            }
+            if (is_array($answer)) {
+                $this->rejected($transaction, $answer, $this->t('Capture check: CMI refused to capture the payment.'));
+            }
+
+            return $lastCheck ? 'not_captured' : 'retry';
+        }
+        if (in_array($transStat, ['', 'PN', 'NW'], true)) {
+            return $lastCheck ? 'not_captured' : 'retry';
+        }
+
+        return 'not_captured';
+    }
+
     /** @throws ApiException */
     public function queryStatus(Transaction $transaction): array
     {

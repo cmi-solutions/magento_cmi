@@ -306,13 +306,20 @@ $scenarios['automatic'] = static function (): void {
     $t = transaction($order);
     check('order paid and processing', $order->getState() === Order::STATE_PROCESSING && $order->getStatus() === 'processing' && abs((float) $order->getTotalPaid() - 170.0) < 0.001, $order->getState() . '/' . $order->getStatus() . ' paid ' . $order->getTotalPaid());
     check('one paid invoice', $order->getInvoiceCollection()->count() === 1 && (int) $order->getInvoiceCollection()->getFirstItem()->getState() === \Magento\Sales\Model\Order\Invoice::STATE_PAID);
-    check('payment captured (record)', $t->getPaymentState() === PaymentState::CONFIRMED && $t->integer('next_check_at') === 0);
+    check('payment captured (record), capture check planned in 5 minutes', $t->getPaymentState() === PaymentState::CONFIRMED && $t->integer('next_check_at') > time() && $t->integer('next_check_at') <= time() + PaymentState::CAPTURE_CHECK_DELAY);
     check('card recorded (last digits)', $t->cardLastDigits() === '1111' && $t->cardBrand() === 'VISA');
     check('order e-mail sent after payment', $order->getSendEmail() !== null, var_export($order->getSendEmail(), true));
 
     $again = callback($paid['fields']);
-    check('repeated callback answered APPROVED', $again['status'] === 200 && $again['body'] === 'APPROVED', $again['status'] . ' ' . $again['body']);
+    check('repeated callback, capture not verified yet: ACTION=POSTAUTH again', $again['status'] === 200 && $again['body'] === 'ACTION=POSTAUTH', $again['status'] . ' ' . $again['body']);
     check('no second invoice', order((int) $order->getId())->getInvoiceCollection()->count() === 1);
+    $t->setData('next_check_at', time() - 1);
+    get(TransactionRepository::class)->save($t);
+    get(PendingChecker::class)->check(transaction($order));
+    $t = transaction(order((int) $order->getId()));
+    check('capture check: CMI confirms the capture', $t->text('trans_stat') === 'C' && $t->integer('next_check_at') === 0, $t->text('trans_stat'));
+    $again = callback($paid['fields']);
+    check('repeated callback once the capture is verified: APPROVED', $again['body'] === 'APPROVED', $again['body']);
     $tampered = $paid['fields'];
     $tampered['amount'] = '1.00';
     $bad = callback($tampered);
@@ -631,6 +638,55 @@ $scenarios['pay-again-account'] = static function (): void {
     $registry->register('current_order', order((int) $paid->getId()));
     check('no Pay again once paid', $block->getRetryUrl() === '');
     $registry->unregister('current_order');
+};
+
+$scenarios['replay'] = static function (): void {
+    setting('confirmation_mode', 'automatic');
+    // CMI's callback did not reach the shop; the customer posts their own signed result to it.
+    $order = placeOrder();
+    $browser = pay($order, 'approve', true)['fields'];
+    $first = callback($browser);
+    $t = transaction(order((int) $order->getId()));
+    check('customer\'s copy first: recorded, capture check planned', $first['body'] === 'ACTION=POSTAUTH' && $t->getPaymentState() === PaymentState::CONFIRMED && (paymentOp($t->getOid())['stat'] ?? '') === 'A', $first['body']);
+    // CMI's own callback afterwards is answered ACTION=POSTAUTH too, so CMI captures.
+    $cmi = mock('/mock/callback?oid=' . rawurlencode($t->getOid()))['json'] ?? [];
+    check('CMI\'s own callback afterwards: ACTION=POSTAUTH, CMI captures', ($cmi['body'] ?? '') === 'ACTION=POSTAUTH' && (paymentOp($t->getOid())['stat'] ?? '') === 'C', json_encode($cmi));
+    check('still one invoice', order((int) $order->getId())->getInvoiceCollection()->count() === 1);
+
+    // CMI never receives ACTION=POSTAUTH: the capture check captures through the API.
+    $lost = placeOrder();
+    callback(pay($lost, 'approve', true)['fields']);
+    $t = transaction(order((int) $lost->getId()));
+    $t->setData('next_check_at', time() - 1);
+    get(TransactionRepository::class)->save($t);
+    get(PendingChecker::class)->check(transaction($lost));
+    $t = transaction(order((int) $lost->getId()));
+    check('capture check: only pre-authorized on CMI, captured through the API', (paymentOp($t->getOid())['stat'] ?? '') === 'C' && $t->text('trans_stat') === 'C' && $t->integer('next_check_at') === 0, ($t->text('trans_stat') ?: '-') . ' ' . (paymentOp($t->getOid())['stat'] ?? '-'));
+
+    // Voided on CMI meanwhile: the invoiced order is put on hold.
+    $voided = placeOrder();
+    callback(pay($voided, 'approve', true)['fields']);
+    $t = transaction(order((int) $voided->getId()));
+    mock('/mock/back-office', ['oid' => $t->getOid(), 'action' => 'void']);
+    $t->setData('next_check_at', time() - 1);
+    get(TransactionRepository::class)->save($t);
+    get(PendingChecker::class)->check(transaction($voided));
+    $voided = order((int) $voided->getId());
+    check('capture check: not captured on CMI, order put on hold', $voided->getState() === Order::STATE_HOLDED && transaction($voided)->integer('next_check_at') === 0, $voided->getState());
+};
+
+$scenarios['encoded-oid'] = static function (): void {
+    $order = placeOrder();
+    $fields = pay($order, 'approve', true)['fields'];
+    $oid = (string) $fields['oid'];
+    $fields['oid'] = substr($oid, 0, -1) . '&#' . ord(substr($oid, -1)) . ';';
+    check('entity-encoded OrderId: signature still valid', \CMI\Payment\Model\Protocol\CmiProtocol::isValidCallback($fields, STORE_KEY));
+    // The raw value would have been cleaned to another OrderId ("...&#51;" -> "...51"); the
+    // module uses the signed (decoded) value, i.e. this order's own OrderId.
+    $answer = callback($fields);
+    check('entity-encoded OrderId resolves to the signed OrderId only', $answer['body'] === 'ACTION=POSTAUTH' && order((int) $order->getId())->getState() === Order::STATE_PROCESSING && get(TransactionRepository::class)->findByOid(\CMI\Payment\Model\Protocol\CmiProtocol::sanitizeOid($fields['oid'])) === null, $answer['status'] . ' ' . $answer['body']);
+    $fields['oid'] = $oid . '&lt;';
+    check('OrderId that is not well-formed once decoded: refused', callback($fields)['status'] === 400);
 };
 
 // ── Run ─────────────────────────────────────────────────────────────────────

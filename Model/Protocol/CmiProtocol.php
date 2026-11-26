@@ -60,9 +60,34 @@ class CmiProtocol
      */
     public static function callbackHash(array $fields, string $storeKey): string
     {
-        return self::hash($fields, $storeKey, static function ($value): string {
-            return html_entity_decode((string) preg_replace("/\n$/", '', (string) $value), ENT_QUOTES, 'UTF-8');
+        return self::hash(self::signedValues($fields), $storeKey, static function ($value): string {
+            return (string) $value;
         });
+    }
+
+    /**
+     * The values of a callback exactly as its signature covers them (one trailing line break
+     * removed, HTML entities decoded). The module must act on these, never on the raw values:
+     * "&#51;" and "3" give the same signature.
+     *
+     * @param array<string, scalar> $fields
+     *
+     * @return array<string, string>
+     */
+    public static function signedValues(array $fields): array
+    {
+        $values = [];
+        foreach ($fields as $name => $value) {
+            $values[(string) $name] = html_entity_decode((string) preg_replace("/\n$/", '', (string) $value), ENT_QUOTES, 'UTF-8');
+        }
+
+        return $values;
+    }
+
+    /** Whether a received OrderId is well-formed: letters, digits, "-" and "_", 64 at most. */
+    public static function isWellFormedOid(string $oid): bool
+    {
+        return (bool) preg_match('/^[A-Za-z0-9_-]{1,' . self::OID_MAX_LENGTH . '}$/', $oid);
     }
 
     /** Whether a received signature matches, compared in constant time. */

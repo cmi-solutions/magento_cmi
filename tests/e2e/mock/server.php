@@ -347,6 +347,34 @@ if ($path === '/mock/seed') {
     echo json_encode(state()['orders'][(string) $input['oid']]);
     exit;
 }
+if ($path === '/mock/callback') {
+    // CMI sends its server callback (again) with the last result of an OrderId, and captures
+    // the pre-authorization when the shop answers ACTION=POSTAUTH.
+    $oid = (string) ($_GET['oid'] ?? '');
+    $data = state();
+    $result = $data['orders'][$oid]['last_result'] ?? null;
+    $request = $data['orders'][$oid]['request'] ?? null;
+    if (!$result || !$request) {
+        http_response_code(404);
+        exit('{"error":"unknown oid"}');
+    }
+    $answer = postToShop($request['callbackUrl'], $result);
+    if ($answer['body'] === 'ACTION=POSTAUTH') {
+        state(static function (array $data) use ($oid): array {
+            foreach ($data['orders'][$oid]['ops'] as &$op) {
+                if ($op['type'] === 'S' && $op['stat'] === 'A') {
+                    $op['stat'] = 'C';
+                    $op['capture'] = $op['amount'];
+                    $op['transid'] = newId('P');
+                }
+            }
+
+            return $data;
+        });
+    }
+    echo json_encode($answer);
+    exit;
+}
 if ($path === '/mock/sign') {
     // Sign arbitrary callback fields with the store key (harness).
     $fields = json_decode((string) file_get_contents('php://input'), true) ?: [];

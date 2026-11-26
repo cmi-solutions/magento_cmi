@@ -15,6 +15,9 @@ use CMI\Payment\Model\Config\Settings;
 use CMI\Payment\Model\Payment\PaymentState;
 use CMI\Payment\Model\Service\SyncContext;
 use CMI\Payment\Model\Service\TransactionManager;
+use Magento\Framework\App\Area;
+use Magento\Framework\App\State;
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Gateway\CommandInterface;
 use Magento\Payment\Gateway\Helper\SubjectReader;
@@ -34,15 +37,28 @@ class VoidCommand implements CommandInterface
     private $sync;
     /** @var Settings */
     private $settings;
+    /** @var AuthorizationInterface */
+    private $authorization;
+    /** @var State */
+    private $appState;
     /** @var bool Cancel of the order (true) or Void (false) */
     private $cancelling;
 
-    public function __construct(TransactionManager $manager, PaymentTransactions $transactions, SyncContext $sync, Settings $settings, bool $cancelling = false)
-    {
+    public function __construct(
+        TransactionManager $manager,
+        PaymentTransactions $transactions,
+        SyncContext $sync,
+        Settings $settings,
+        AuthorizationInterface $authorization,
+        State $appState,
+        bool $cancelling = false
+    ) {
         $this->manager = $manager;
         $this->transactions = $transactions;
         $this->sync = $sync;
         $this->settings = $settings;
+        $this->authorization = $authorization;
+        $this->appState = $appState;
         $this->cancelling = $cancelling;
     }
 
@@ -58,6 +74,11 @@ class VoidCommand implements CommandInterface
         if ($this->sync->isOffline() || !PaymentState::canConfirm($transaction->getPaymentState())) {
             // Nothing (left) to void on CMI: no live pre-authorization is recorded.
             return null;
+        }
+        // Magento's Void button only requires the right to view orders (Magento_Sales::sales_order):
+        // voiding a customer's payment on CMI requires the right to cancel orders, as Cancel does.
+        if (!$this->cancelling && $this->isAdmin() && !$this->authorization->isAllowed('Magento_Sales::cancel')) {
+            throw new LocalizedException(__('Voiding a CMI payment requires the permission to cancel orders.'));
         }
         if (!$this->settings->isApiEnabled((int) $order->getStoreId())) {
             if ($this->cancelling) {
@@ -75,5 +96,14 @@ class VoidCommand implements CommandInterface
         $order->addCommentToStatusHistory($this->cancelling ? $result->message : $result->message . ' ' . __('Cancel the order to return its items to stock.'));
 
         return null;
+    }
+
+    private function isAdmin(): bool
+    {
+        try {
+            return $this->appState->getAreaCode() === Area::AREA_ADMINHTML;
+        } catch (\Magento\Framework\Exception\LocalizedException $e) {
+            return false;
+        }
     }
 }

@@ -198,6 +198,16 @@ class OrderUpdater
         return true;
     }
 
+    /** Put an order on hold (it cannot be shipped or invoiced until released), with a comment. */
+    public function hold(Order $order, string $message): void
+    {
+        if ($order->canHold()) {
+            $order->hold();
+        }
+        $order->addCommentToStatusHistory($message);
+        $this->orderRepository->save($order);
+    }
+
     public function addComment(Order $order, string $message): void
     {
         $order->addCommentToStatusHistory($message);

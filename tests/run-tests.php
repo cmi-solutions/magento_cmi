@@ -79,6 +79,15 @@ unset($lowerHash['HASH']);
 check('the hash field name is case-insensitive', CmiProtocol::isValidCallback($lowerHash, 'secret'));
 same('hash and encoding are left out of the digest', CmiProtocol::requestHash(['a' => '1'], 'k'), CmiProtocol::requestHash(['a' => '1', 'HASH' => 'x', 'encoding' => 'UTF-8'], 'k'));
 
+// A value rewritten with HTML entities keeps its signature: the module acts on the signed values.
+$encoded = $signed;
+$encoded['oid'] = 'PS1A2B-XKBKNABJ&#75;';
+check('an entity-encoded value keeps the signature (CMI decodes before hashing)', CmiProtocol::isValidCallback($encoded, 'secret'));
+same('signed values: entities decoded', 'PS1A2B-XKBKNABJK', CmiProtocol::signedValues($encoded)['oid']);
+same('signed values: one trailing line break removed', 'Line', CmiProtocol::signedValues(['ErrMsg' => "Line\n"])['ErrMsg']);
+check('well-formed OrderId', CmiProtocol::isWellFormedOid('MG7F3A-000000123') && CmiProtocol::isWellFormedOid('000000123'));
+check('malformed OrderIds refused', !CmiProtocol::isWellFormedOid('') && !CmiProtocol::isWellFormedOid('MG-1&#51;') && !CmiProtocol::isWellFormedOid('MG 1') && !CmiProtocol::isWellFormedOid(str_repeat('A', 65)));
+
 // ── 2. Values sent to CMI ──────────────────────────────────────────────────────
 same('accents removed from a name', 'Jose Martin', CmiProtocol::withoutAccents('José Martín'));
 same('ligatures and slashed letters kept as Latin letters', 'AEsir Olaf', CmiProtocol::withoutAccents('Æsir Ølaf'));

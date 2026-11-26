@@ -31,6 +31,7 @@ Availability,Disponibilité
 "CMI callback: the amount approved by CMI (%1) is not the amount sent (%2). The payment was not accepted; check it in the CMI back office.","Retour serveur CMI : le montant approuvé par le CMI (%1) n'est pas le montant envoyé (%2). Le paiement n'a pas été accepté ; vérifiez-le dans le back-office CMI."
 "CMI calls the shop after each payment at %1. The shop must use HTTPS and be reachable from the internet.","Le CMI appelle la boutique après chaque paiement à l'adresse %1. La boutique doit utiliser HTTPS et être accessible depuis Internet."
 "CMI charges in MAD, and your base currency is %1: add MAD to the allowed currencies and set its rate in Stores > Currency Rates. Until then CMI is only offered for carts in MAD.","Le CMI débite en MAD et votre devise de base est %1 : ajoutez le MAD aux devises autorisées et définissez son taux dans Magasins > Taux de change. D'ici là, le CMI n'est proposé que pour les paniers en MAD."
+"CMI did not capture the payment of this order (state at CMI: %1). The order was put on hold: do not ship it before checking the payment in the CMI back office.","Le CMI n'a pas encaissé le paiement de cette commande (état chez le CMI : %1). La commande a été mise en attente : ne l'expédiez pas avant d'avoir vérifié le paiement dans le back-office CMI."
 "CMI did not report the payment state, so nothing was sent. Please check the order in the CMI back office.","Le CMI n'a pas indiqué l'état du paiement, rien n'a donc été envoyé. Veuillez vérifier la commande dans le back-office CMI."
 "CMI is not offered at checkout yet: enter the Client ID and the store key.","Le CMI n'est pas encore proposé au paiement : saisissez le Client ID et la clé de hachage."
 "CMI is offered at checkout.","Le CMI est proposé au paiement."
@@ -49,6 +50,10 @@ Availability,Disponibilité
 "CMI shows no active pre-authorization for this order, so it cannot be confirmed or voided.","Le CMI n'indique aucune pré-autorisation active pour cette commande : elle ne peut être ni confirmée ni annulée."
 "Cancel the order to return its items to stock.","Annulez la commande pour remettre ses articles en stock."
 "Cancelled by the customer","Annulé par le client"
+"Capture check: CMI confirms the payment is captured.","Vérification de l'encaissement : le CMI confirme que le paiement est encaissé."
+"Capture check: CMI could not be reached (%1).","Vérification de l'encaissement : le CMI n'a pas pu être joint (%1)."
+"Capture check: CMI had only pre-authorized the payment (the answer ACTION=POSTAUTH had not reached CMI). It was captured through the CMI API (TransId: %1).","Vérification de l'encaissement : le CMI avait seulement pré-autorisé le paiement (la réponse ACTION=POSTAUTH ne lui était pas parvenue). Il a été encaissé via l'API CMI (TransId : %1)."
+"Capture check: CMI refused to capture the payment.","Vérification de l'encaissement : le CMI a refusé d'encaisser le paiement."
 Captured,Encaissé
 "Capturing from Magento needs the CMI Complete Kit. Confirm the payment in the CMI back office, then create the invoice with Capture Offline.","L'encaissement depuis Magento nécessite le Kit Complet CMI. Confirmez le paiement dans le back-office CMI, puis créez la facture avec Capture hors ligne."
 Card,Carte
@@ -184,6 +189,7 @@ TransId,TransId
 "Void at CMI","Annuler chez le CMI"
 "Void this pre-authorization on CMI? The customer will not be charged.","Annuler cette pré-autorisation chez le CMI ? Le client ne sera pas débité."
 Voided,Annulé
+"Voiding a CMI payment requires the permission to cancel orders.","L'annulation d'un paiement CMI nécessite le droit d'annuler les commandes."
 "Voiding from Magento needs the CMI Complete Kit. Void the payment in the CMI back office, then cancel the order.","L'annulation depuis Magento nécessite le Kit Complet CMI. Annulez le paiement dans le back-office CMI, puis annulez la commande."
 "We have not received the result of your card payment yet.","Nous n'avons pas encore reçu le résultat de votre paiement par carte."
 "You are being redirected to CMI's secure payment page. Please wait...","Vous êtes redirigé vers la page de paiement sécurisée du CMI. Veuillez patienter..."
@@ -198,3 +204,4 @@ declined,refusé
 n/a,n/d
 "not recorded (order paid with version 1.x)","non enregistré (commande payée avec la version 1.x)"
 settled,réglé
+unknown,inconnu

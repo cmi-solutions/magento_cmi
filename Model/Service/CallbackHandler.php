@@ -60,11 +60,19 @@ class CallbackHandler
     public function handle(array $fields, bool $isServer): array
     {
         $fields = array_filter($fields, 'is_scalar');
-        $oid = CmiProtocol::sanitizeOid((string) ($fields['oid'] ?? $fields['ReturnOid'] ?? ''));
+        $refused = ['transaction' => null, 'order' => null, 'answer' => self::ANSWER_FAILURE, 'valid' => false];
+        // Only the values the signature covers are used (HTML-decoded): a value rewritten with
+        // entities keeps its signature, so its raw form must never select or change anything.
+        $signed = CmiProtocol::signedValues($fields);
+        $oid = (string) ($signed['oid'] ?? $signed['ReturnOid'] ?? '');
+        if (!CmiProtocol::isWellFormedOid($oid)) {
+            $this->log->warning(sprintf('CMI %s rejected: malformed OrderId.', $isServer ? 'callback' : 'browser return'));
+
+            return $refused;
+        }
         $transaction = $this->repository->findByOid($oid);
         $order = $transaction ? $this->orders->orderOf($transaction) : $this->legacy->findOrder($oid);
         $storeId = $transaction ? $transaction->getStoreId() : ($order ? (int) $order->getStoreId() : null);
-        $refused = ['transaction' => null, 'order' => null, 'answer' => self::ANSWER_FAILURE, 'valid' => false];
 
         // The signature is checked with the store key of the order's own website.
         if ($order === null || !CmiProtocol::isValidCallback($fields, $this->settings->storeKey($storeId))) {
@@ -92,7 +100,7 @@ class CallbackHandler
         try {
             $transaction = $this->repository->refresh($transaction);
             $order = $this->orders->orderOf($transaction) ?? $order;
-            $answer = $this->process($transaction, $order, $fields);
+            $answer = $this->process($transaction, $order, $signed);
         } finally {
             if ($locked) {
                 $this->repository->releaseLock($transaction);
@@ -109,8 +117,14 @@ class CallbackHandler
         $code = (string) ($fields['ProcReturnCode'] ?? '');
         $transId = (string) ($fields['TransId'] ?? '');
 
+        $automatic = $this->settings->confirmationMode($transaction->getStoreId()) === Settings::MODE_AUTOMATIC;
         if ($current === PaymentState::CONFIRMED || ($this->orders->isPaid($order) && $current !== PaymentState::PRE_CONFIRMATION_REQUIRED)) {
-            return self::ANSWER_APPROVED;
+            // Already recorded as captured, possibly from another copy of CMI's result (the
+            // customer's browser receives the same signed fields). CMI only captures when CMI
+            // itself receives ACTION=POSTAUTH: repeat it until CMI is known to have captured.
+            return $approved && $automatic && $current === PaymentState::CONFIRMED && !$this->captureVerified($transaction)
+                ? self::ANSWER_POSTAUTH
+                : self::ANSWER_APPROVED;
         }
         if (!PaymentState::acceptsCallback($current, $approved)) {
             // Late or repeated message (e.g. an earlier declined attempt): never downgrade the payment.
@@ -159,10 +173,18 @@ class CallbackHandler
         }
 
         // Automatic confirmation: CMI captures the payment itself on the answer ACTION=POSTAUTH.
-        if ($this->settings->confirmationMode($transaction->getStoreId()) === Settings::MODE_AUTOMATIC) {
+        if ($automatic) {
             $message = $this->t('CMI callback: payment approved and captured (TransId: %1).', $transId);
             $this->orders->markCaptured($order, $transaction, $fields, $message);
             $this->setState($transaction, PaymentState::CONFIRMED, $fields);
+            if ($this->settings->isApiEnabled($transaction->getStoreId())) {
+                // Complete Kit: check in a few minutes that CMI really captured it (the answer
+                // may not have reached CMI, or may have gone to a copy of the result).
+                $transaction->setData('trans_stat', '');
+                $transaction->setData('pending_checks', 0);
+                $transaction->setData('next_check_at', time() + PaymentState::CAPTURE_CHECK_DELAY);
+                $this->repository->save($transaction);
+            }
             $this->repository->log($transaction, Repo::LOG_INFO, $message);
 
             return self::ANSWER_POSTAUTH;
@@ -176,6 +198,12 @@ class CallbackHandler
         $this->repository->log($transaction, Repo::LOG_INFO, $message);
 
         return self::ANSWER_APPROVED;
+    }
+
+    /** Whether CMI's own records show the payment captured (Check CMI or the capture check). */
+    private function captureVerified(Transaction $transaction): bool
+    {
+        return PaymentState::isCapturedTransStat($transaction->text('trans_stat'));
     }
 
     private function setState(Transaction $transaction, string $state, array $fields): void

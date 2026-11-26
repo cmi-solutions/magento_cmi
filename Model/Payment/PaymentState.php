@@ -43,6 +43,9 @@ class PaymentState
     /** Past this age, the merchant is advised to inform the customer before capturing. */
     public const PREAUTH_WARNING_DAYS = 5;
 
+    /** Seconds before checking that CMI captured a payment the callback was answered ACTION=POSTAUTH. */
+    public const CAPTURE_CHECK_DELAY = 300;
+
     /** Seconds between automatic status checks of an order left awaiting payment (15 min, then 1 h, then 6 h). */
     public const PENDING_CHECK_DELAYS = [900, 3600, 21600];
 

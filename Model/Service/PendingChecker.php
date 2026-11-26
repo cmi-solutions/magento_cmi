@@ -72,6 +72,10 @@ class PendingChecker
         try {
             $transaction = $this->repository->refresh($transaction);
             $order = $this->orders->orderOf($transaction);
+            if ($order && $transaction->getPaymentState() === PaymentState::CONFIRMED
+                && !PaymentState::isCapturedTransStat($transaction->text('trans_stat'))) {
+                return $this->checkCapture($transaction, $order);
+            }
             if (!$order || !PaymentState::isAwaitingPayment($transaction->getPaymentState()) || !$this->orders->isAwaiting($order)) {
                 $transaction->setData('next_check_at', 0);
                 $this->repository->save($transaction);
@@ -116,6 +120,28 @@ class PendingChecker
         } finally {
             $this->repository->releaseLock($transaction);
         }
+    }
+
+    /**
+     * A payment recorded as captured from CMI's callback: make sure CMI captured it. When it
+     * did not, the order (already invoiced) is put on hold so that it is not shipped unpaid.
+     */
+    private function checkCapture(Transaction $transaction, \Magento\Sales\Model\Order $order): bool
+    {
+        $checksDone = $transaction->integer('pending_checks') + 1;
+        $delay = PaymentState::pendingCheckDelay($checksDone);
+        $result = $this->manager->verifyCapture($transaction, $delay === null);
+        $transaction = $this->repository->refresh($transaction);
+        $transaction->setData('pending_checks', $checksDone);
+        $transaction->setData('next_check_at', $result === 'retry' && $delay !== null ? time() + $delay : 0);
+        $this->repository->save($transaction);
+        if ($result === 'not_captured') {
+            $message = (string) __('CMI did not capture the payment of this order (state at CMI: %1). The order was put on hold: do not ship it before checking the payment in the CMI back office.', $transaction->text('trans_stat') !== '' ? $transaction->text('trans_stat') : (string) __('unknown'));
+            $this->repository->log($transaction, Repo::LOG_ERROR, $message);
+            $this->orders->hold($order, $message);
+        }
+
+        return true;
     }
 
     private function cancelUnpaid(Transaction $transaction, string $message): void
