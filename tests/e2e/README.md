@@ -47,5 +47,9 @@ docker compose down -v           # remove everything
 | `currency` | EUR order charged in MAD, both amounts sent, credit memo in the base currency |
 | `names` | names in Arabic only refused at checkout |
 | `availability` | CMI offered, and hidden when disabled |
+| `standard-kit` | Standard Kit: no automatic checks, callback captures, Capture Online and online refunds refused with guidance, Cancel only in Magento |
+| `void` | the order page's Void button voids on CMI and closes Magento's authorization |
+| `late-approval` | a payment approved after the order was cancelled is not captured, and Void at CMI voids it |
+| `pay-again-account` | Pay again in the customer's order details, not once paid |
 
 `upgrade.sh` removes version 2 and its data from a shop, installs 1.4.7 with 1.x settings (plain-text secrets, a website-level Client ID) and two 1.x orders, then updates as the README says (delete `app/code/cmi/cmiecom`, install 2.0.0, `setup:upgrade`) and checks the settings migration, the order statuses, Check CMI on the order paid with 1.x, and a 1.x payment answered by CMI after the update at the 1.x callback address.

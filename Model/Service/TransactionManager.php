@@ -210,7 +210,8 @@ class TransactionManager
                     $preauthAt = (int) TransactionGuard::parseCmiDatetime((string) $status['AUTH_DTTM']) ?: $preauthAt;
                 }
             } catch (ApiException $e) {
-                // Advisory only: confirm() runs its own checks.
+                // Advisory only (confirm() runs its own checks): the recorded date is used.
+                $this->log->info('CMI: pre-authorization date not read from CMI: ' . $e->getMessage());
             }
         }
 

@@ -66,6 +66,8 @@ class MigrateLegacySettings implements DataPatchInterface
             return $this; // A new installation, or already migrated.
         }
 
+        $processingStatuses = $this->processingStatuses();
+        $legacyFields = array_merge(array_keys(self::RENAMED), self::REMOVED);
         foreach ($scopes as $fields) {
             $first = reset($fields);
             $scope = (string) $first['scope'];
@@ -81,7 +83,7 @@ class MigrateLegacySettings implements DataPatchInterface
                 $values['confirmation_mode'] = (string) $fields['confirmation_mode']['value'] === '1' ? Settings::MODE_AUTOMATIC : Settings::MODE_MANUAL;
             }
             // 1.x offered statuses of other states (complete, holded...): only Processing ones are kept.
-            if (isset($fields['order_status']) && !in_array((string) $fields['order_status']['value'], $this->processingStatuses(), true)) {
+            if (isset($fields['order_status']) && !in_array((string) $fields['order_status']['value'], $processingStatuses, true)) {
                 $values['order_status'] = null;
             }
             foreach (['gateway_url' => 'gateway', 'api_url' => 'api'] as $field => $kind) {
@@ -116,7 +118,7 @@ class MigrateLegacySettings implements DataPatchInterface
                     $db->insert($table, ['scope' => $scope, 'scope_id' => $scopeId, 'path' => Settings::PATH . $field, 'value' => $value]);
                 }
             }
-            foreach (array_merge(array_keys(self::RENAMED), self::REMOVED) as $old) {
+            foreach ($legacyFields as $old) {
                 if (isset($fields[$old])) {
                     $db->delete($table, ['config_id = ?' => (int) $fields[$old]['config_id']]);
                 }

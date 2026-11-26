@@ -185,7 +185,7 @@ class TransactionGuard
                 (string) ($status['HOST_REF_NUM'] ?? ''),
             ];
             foreach (self::historyTokens($history) as $tokens) {
-                $cmiIds = array_merge($cmiIds, $tokens);
+                array_push($cmiIds, ...$tokens);
             }
             if (array_intersect($ownIds, array_filter($cmiIds))) {
                 return self::OWNED;

@@ -243,10 +243,18 @@ function refundOnline(Order $order, float $adjustment = 0.0, float $fee = 0.0): 
     get(CreditmemoManagementInterface::class)->refund($creditmemo, false);
 }
 
+/** Invoice with Capture Online, as the admin's New Invoice page saves it (its errors shown as they are). */
 function captureOnline(Order $order): void
 {
-    fresh();
-    get(InvoiceOrderInterface::class)->execute((int) $order->getId(), true);
+    $order = order((int) $order->getId());
+    if (!$order->canInvoice()) {
+        throw new \RuntimeException('The order cannot be invoiced.');
+    }
+    $invoice = get(\Magento\Sales\Model\Service\InvoiceService::class)->prepareInvoice($order);
+    $invoice->setRequestedCaptureCase(\Magento\Sales\Model\Order\Invoice::CAPTURE_ONLINE);
+    $invoice->register();
+    $invoice->getOrder()->setIsInProcess(true);
+    get(\Magento\Framework\DB\TransactionFactory::class)->create()->addObject($invoice)->addObject($invoice->getOrder())->save();
 }
 
 function cancelOrder(Order $order): void
@@ -531,6 +539,98 @@ $scenarios['availability'] = static function (): void {
     setting('active', '0');
     check('not offered when disabled', !$method->isAvailable($quote));
     setting('active', '1');
+};
+
+$scenarios['standard-kit'] = static function (): void {
+    setting('kit', 'standard');
+    try {
+        setting('confirmation_mode', 'automatic');
+        $order = placeOrder();
+        check('Standard Kit: no automatic checks', transaction($order)->integer('next_check_at') === 0);
+        $paid = pay($order, 'approve');
+        $order = order((int) $order->getId());
+        check('Standard Kit: the callback captures', $paid['callback'] === '200 ACTION=POSTAUTH' && $order->getState() === Order::STATE_PROCESSING, $paid['callback']);
+        $error = attempt(static function () use ($order): void {
+            refundOnline($order, 10.0);
+        });
+        check('Standard Kit: online refund refused with guidance', stripos($error, 'Refund Offline') !== false, $error);
+        check('Standard Kit: nothing sent to CMI', !array_filter(mockState(transaction($order)->getOid())['ops'] ?? [], static function (array $op): bool {
+            return $op['type'] === 'C';
+        }));
+
+        setting('confirmation_mode', 'manual');
+        $preauth = placeOrder();
+        pay($preauth, 'approve');
+        $error = attempt(static function () use ($preauth): void {
+            captureOnline($preauth);
+        });
+        check('Standard Kit: Capture Online refused with guidance', stripos($error, 'Capture Offline') !== false, $error);
+        $error = attempt(static function () use ($preauth): void {
+            cancelOrder($preauth);
+        });
+        $preauth = order((int) $preauth->getId());
+        check('Standard Kit: Cancel cancels in Magento only', $error === '' && $preauth->getState() === Order::STATE_CANCELED && (paymentOp(transaction($preauth)->getOid())['stat'] ?? '') === 'A', $error);
+    } finally {
+        setting('kit', 'complete');
+        setting('confirmation_mode', 'automatic');
+    }
+};
+
+$scenarios['void'] = static function (): void {
+    setting('confirmation_mode', 'manual');
+    try {
+        $order = placeOrder();
+        pay($order, 'approve');
+        $order = order((int) $order->getId());
+        // What the order page's Void button does.
+        $error = attempt(static function () use ($order): void {
+            $order->getPayment()->void(new \Magento\Framework\DataObject());
+            get(\Magento\Sales\Api\OrderRepositoryInterface::class)->save($order);
+        });
+        $order = order((int) $order->getId());
+        $t = transaction($order);
+        $auth = $order->getPayment()->getAuthorizationTransaction();
+        check('Void voids the pre-authorization on CMI', $error === '' && $t->getPaymentState() === PaymentState::VOIDED && (paymentOp($t->getOid())['stat'] ?? '') === 'V', $error);
+        check('Magento\'s authorization closed by Void', !$auth || (bool) $auth->getIsClosed());
+        check('the order can then be cancelled', attempt(static function () use ($order): void {
+            cancelOrder($order);
+        }) === '' && order((int) $order->getId())->getState() === Order::STATE_CANCELED);
+    } finally {
+        setting('confirmation_mode', 'automatic');
+    }
+};
+
+$scenarios['late-approval'] = static function (): void {
+    setting('confirmation_mode', 'automatic');
+    $order = placeOrder();
+    $request = get(PaymentRequest::class)->formFields(transaction($order), $order);
+    cancelOrder($order);
+    // The customer was still on CMI's page and paid after the cancellation.
+    mock('/fim/est3Dgate', $request, false);
+    $result = mock('/mock/pay', ['oid' => transaction($order)->getOid(), 'outcome' => 'approve'], false);
+    preg_match('/id="callback">Callback answer: <b>([^<]*)</', $result['body'], $callback);
+    $order = order((int) $order->getId());
+    $t = transaction($order);
+    check('approval after cancellation not captured', trim($callback[1] ?? '') === '200 APPROVED' && (paymentOp($t->getOid())['stat'] ?? '') === 'A', $callback[1] ?? '');
+    check('order stays cancelled, payment to void', $order->getState() === Order::STATE_CANCELED && $t->getPaymentState() === PaymentState::PRE_CONFIRMATION_REQUIRED);
+    $void = get(TransactionManager::class)->void($t);
+    check('Void at CMI voids it', $void->success && (paymentOp($t->getOid())['stat'] ?? '') === 'V', $void->message);
+};
+
+$scenarios['pay-again-account'] = static function (): void {
+    $registry = get(\Magento\Framework\Registry::class);
+    $block = make(\CMI\Payment\Block\PayAgain::class);
+    $declined = placeOrder();
+    pay($declined, 'decline');
+    $registry->unregister('current_order');
+    $registry->register('current_order', order((int) $declined->getId()));
+    check('account order details: Pay again for a declined payment', strpos($block->getRetryUrl(), '/cmi/payment/retry') !== false);
+    $paid = placeOrder();
+    pay($paid, 'approve');
+    $registry->unregister('current_order');
+    $registry->register('current_order', order((int) $paid->getId()));
+    check('no Pay again once paid', $block->getRetryUrl() === '');
+    $registry->unregister('current_order');
 };
 
 // ── Run ─────────────────────────────────────────────────────────────────────
