@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * CMI payment module for Magento 2.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="CMI_Payment">
+        <sequence>
+            <module name="Magento_Sales"/>
+            <module name="Magento_Payment"/>
+            <module name="Magento_Checkout"/>
+            <module name="Magento_Quote"/>
+            <module name="Magento_Directory"/>
+        </sequence>
+    </module>
+</config>

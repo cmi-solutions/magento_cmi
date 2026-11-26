@@ -1,0 +1,38 @@
+{
+    "name": "cmi/module-payment",
+    "description": "CMI (Centre Monétique Interbancaire, Morocco) card payment module for Magento Open Source and Adobe Commerce 2.4.6 to 2.4.9",
+    "type": "magento2-module",
+    "version": "2.0.0",
+    "license": "AFL-3.0",
+    "authors": [
+        {
+            "name": "CMI"
+        }
+    ],
+    "require": {
+        "php": "~8.1.0||~8.2.0||~8.3.0||~8.4.0||~8.5.0",
+        "ext-curl": "*",
+        "ext-simplexml": "*",
+        "magento/framework": "^103.0.6",
+        "magento/module-backend": "*",
+        "magento/module-checkout": "*",
+        "magento/module-config": "*",
+        "magento/module-directory": "*",
+        "magento/module-payment": "*",
+        "magento/module-quote": "*",
+        "magento/module-sales": "*",
+        "magento/module-store": "*",
+        "magento/module-ui": "*"
+    },
+    "suggest": {
+        "magento/module-csp": "Lets the payment form reach CMI's page when the Content Security Policy is enforced"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "CMI\\Payment\\": ""
+        }
+    }
+}

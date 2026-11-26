@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * CMI payment module for Magento 2.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <!-- One CMI payment per order: the OrderId sent to CMI and everything recorded about it. -->
+    <table name="cmi_transaction" resource="sales" engine="innodb" comment="CMI payments">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="true" comment="ID"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0" comment="Store view"/>
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="Order entity ID"/>
+        <column xsi:type="varchar" name="increment_id" nullable="false" length="50" default="" comment="Order number"/>
+        <column xsi:type="varchar" name="oid" nullable="false" length="64" comment="OrderId sent to CMI"/>
+        <column xsi:type="varchar" name="payment_state" nullable="false" length="32" default="" comment="CMI payment state"/>
+        <column xsi:type="varchar" name="client_id" nullable="false" length="32" default="" comment="CMI client ID used"/>
+        <column xsi:type="varchar" name="environment" nullable="false" length="16" default="" comment="CMI platform used: test or production"/>
+        <column xsi:type="varchar" name="currency_iso" nullable="false" length="3" default="MAD" comment="Charged currency"/>
+        <column xsi:type="varchar" name="currency_num" nullable="false" length="3" default="504" comment="Charged currency, ISO 4217 numeric"/>
+        <column xsi:type="decimal" name="amount_charged" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Amount charged by CMI"/>
+        <column xsi:type="varchar" name="order_currency" nullable="false" length="3" default="" comment="Order currency"/>
+        <column xsi:type="decimal" name="amount_order" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Order total, order currency"/>
+        <column xsi:type="varchar" name="base_currency" nullable="false" length="3" default="" comment="Base currency"/>
+        <column xsi:type="decimal" name="amount_base" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Order total, base currency"/>
+        <column xsi:type="decimal" name="rate" scale="10" precision="24" unsigned="false" nullable="false" default="0" comment="Charged currency per order currency unit"/>
+        <column xsi:type="decimal" name="rate_base" scale="10" precision="24" unsigned="false" nullable="false" default="0" comment="Charged currency per base currency unit"/>
+        <column xsi:type="decimal" name="refunded" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Refunded on CMI, charged currency"/>
+        <column xsi:type="decimal" name="refunded_base" scale="4" precision="20" unsigned="false" nullable="false" default="0" comment="Refunded on CMI, base currency"/>
+        <column xsi:type="text" name="own_ids" nullable="true" comment="TransId and HostRefNum values of this payment (JSON)"/>
+        <column xsi:type="text" name="last_response" nullable="true" comment="Last CMI answer, selected fields (JSON)"/>
+        <column xsi:type="varchar" name="trans_stat" nullable="false" length="8" default="" comment="Last TRANS_STAT reported by CMI"/>
+        <column xsi:type="smallint" name="legacy" unsigned="true" nullable="false" default="0" comment="Order paid with version 1.x"/>
+        <column xsi:type="int" name="sent_at" unsigned="true" nullable="false" default="0" comment="First sent to CMI (Unix time)"/>
+        <column xsi:type="int" name="preauth_at" unsigned="true" nullable="false" default="0" comment="Pre-authorized (Unix time)"/>
+        <column xsi:type="smallint" name="pending_checks" unsigned="true" nullable="false" default="0" comment="Automatic checks done"/>
+        <column xsi:type="int" name="next_check_at" unsigned="true" nullable="false" default="0" comment="Next automatic check (Unix time)"/>
+        <column xsi:type="int" name="lock_until" unsigned="true" nullable="false" default="0" comment="Held by an operation until (Unix time)"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created at"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated at"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="CMI_TRANSACTION_ORDER_ID">
+            <column name="order_id"/>
+        </constraint>
+        <index referenceId="CMI_TRANSACTION_OID" indexType="btree">
+            <column name="oid"/>
+        </index>
+        <index referenceId="CMI_TRANSACTION_NEXT_CHECK_AT" indexType="btree">
+            <column name="next_check_at"/>
+        </index>
+    </table>
+
+    <!-- History of each CMI payment: callbacks, actions, checks. -->
+    <table name="cmi_transaction_log" resource="sales" engine="innodb" comment="CMI payment history">
+        <column xsi:type="int" name="log_id" unsigned="true" nullable="false" identity="true" comment="ID"/>
+        <column xsi:type="int" name="transaction_id" unsigned="true" nullable="false" comment="CMI payment"/>
+        <column xsi:type="varchar" name="level" nullable="false" length="16" default="info" comment="info, warning or error"/>
+        <column xsi:type="text" name="message" nullable="false" comment="Message"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created at"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="log_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="CMI_TRANSACTION_LOG_TRANSACTION_ID_CMI_TRANSACTION_ENTITY_ID"
+                    table="cmi_transaction_log" column="transaction_id" referenceTable="cmi_transaction"
+                    referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="CMI_TRANSACTION_LOG_TRANSACTION_ID" indexType="btree">
+            <column name="transaction_id"/>
+        </index>
+    </table>
+
+    <!-- CMI column of the orders grid. -->
+    <table name="sales_order_grid">
+        <column xsi:type="varchar" name="cmi_oid" nullable="true" length="64" comment="CMI OrderId"/>
+        <column xsi:type="varchar" name="cmi_state" nullable="true" length="32" comment="CMI payment state"/>
+        <index referenceId="SALES_ORDER_GRID_CMI_OID" indexType="btree">
+            <column name="cmi_oid"/>
+        </index>
+    </table>
+</schema>

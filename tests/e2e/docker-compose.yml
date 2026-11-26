@@ -1,0 +1,107 @@
+# Test bench: Magento 2.4.9 (PHP 8.5), 2.4.8-p5 (PHP 8.4) and 2.4.6-p15 (PHP 8.1) with a mock
+# of CMI (payment page + XML API over HTTPS). See tests/e2e/README.md.
+name: cmi-magento-e2e
+
+x-magento: &magento
+  volumes:
+    - ./mock/caddy-data:/cmi-ca:ro
+  environment:
+    CMI_BENCH: "1"
+
+services:
+  # MySQL 8.4 for Magento 2.4.8 and 2.4.9.
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ./mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-proot"]
+      interval: 5s
+      retries: 40
+
+  # MariaDB 10.11 for Magento 2.4.6 (it does not support MySQL 8.4).
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: m246
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect"]
+      interval: 5s
+      retries: 40
+
+  m249:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "8.5"
+        MAGENTO_VERSION: "2.4.9"
+    image: cmi-bench/magento:2.4.9
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8091:80"
+
+  m248:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "8.4"
+        MAGENTO_VERSION: "2.4.8-p5"
+    image: cmi-bench/magento:2.4.8-p5
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8092:80"
+
+  m246:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "8.1"
+        MAGENTO_VERSION: "2.4.6-p15"
+    image: cmi-bench/magento:2.4.6-p15
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - "8093:80"
+
+  # Mock of CMI: payment page (/fim/est3Dgate) and XML API (/fim/api), plain HTTP inside.
+  cmi-app:
+    image: cmi-bench/magento:2.4.8-p5
+    working_dir: /app
+    entrypoint: ["php", "-S", "0.0.0.0:8000", "/app/mock/server.php"]
+    # The customer's browser opens the payment page here (http://localhost:8090/fim/est3Dgate).
+    ports:
+      - "8090:8000"
+    volumes:
+      - ./mock:/app/mock
+      - ../..:/app/module:ro
+    environment:
+      PHP_CLI_SERVER_WORKERS: "4"
+      CMI_STORE_KEY: TEST_store_key_2026
+      CMI_API_USER: apiuser
+      CMI_API_PASSWORD: apipass
+      # The shops as seen from inside the network (callbacks).
+      SHOP_HOSTS: "localhost:8091=m249:80,localhost:8092=m248:80,localhost:8093=m246:80"
+
+  # HTTPS in front of the mock (the module only calls an https:// API).
+  cmi:
+    image: caddy:2
+    depends_on:
+      - cmi-app
+    command: caddy reverse-proxy --from cmi.test --to cmi-app:8000 --internal-certs
+    volumes:
+      - ./mock/caddy-data:/data
+    networks:
+      default:
+        aliases:
+          - cmi.test

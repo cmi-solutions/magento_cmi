@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * CMI payment module for Magento 2.
+ *
+ * @author    CMI
+ * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+
+namespace CMI\Payment\Model\Payment;
+
+/**
+ * Amounts charged by CMI and refund maths.
+ *
+ * CMI charges in MAD. When the order is in another currency, the charged amount and the rate
+ * are recorded at payment time, and every refund is calculated from those recorded values, so
+ * it always matches what CMI charged.
+ *
+ * A rate is "charged currency per 1 unit of the other currency" (e.g. 10.8 MAD for 1 EUR).
+ * No Magento call in here.
+ */
+final class Amounts
+{
+    public const MAD = 'MAD';
+    public const MAD_NUMERIC = '504';
+
+    /** Amounts below this count as zero (rounding tolerance). */
+    public const EPSILON = 0.005;
+
+    public static function toCharged(float $orderAmount, float $rate): float
+    {
+        return round($orderAmount * $rate, 2);
+    }
+
+    public static function fromCharged(float $chargedAmount, float $rate): float
+    {
+        return $rate > 0 ? round($chargedAmount / $rate, 2) : 0.0;
+    }
+
+    /**
+     * Rate between two currencies, from Magento's rates of both relative to the base currency:
+     * charged units per 1 order unit.
+     *
+     * A rate of exactly 1 between two different currencies means the rates were never set up;
+     * using it would undercharge, so it is refused.
+     *
+     * @return float the rate, or 0.0 when no usable rate exists
+     */
+    public static function rateBetween(float $orderCurrencyRate, float $chargedCurrencyRate, bool $sameCurrency): float
+    {
+        if ($sameCurrency) {
+            return 1.0;
+        }
+        if ($orderCurrencyRate <= 0 || $chargedCurrencyRate <= 0 || !is_finite($orderCurrencyRate) || !is_finite($chargedCurrencyRate)) {
+            return 0.0;
+        }
+        $rate = $chargedCurrencyRate / $orderCurrencyRate;
+        if (abs($rate - 1.0) < 0.0000001) {
+            return 0.0;
+        }
+
+        return $rate;
+    }
+
+    /**
+     * Refund balance of a payment, in the charged currency.
+     *
+     * @return array{total: float, refunded: float, remaining: float}
+     */
+    public static function balance(float $chargedTotal, float $refunded): array
+    {
+        $refunded = min($chargedTotal, max(0.0, $refunded));
+
+        return [
+            'total' => round($chargedTotal, 2),
+            'refunded' => round($refunded, 2),
+            'remaining' => round(max(0.0, $chargedTotal - $refunded), 2),
+        ];
+    }
+
+    /**
+     * Split a refund entered in the charged currency into the amount sent to CMI and the
+     * order-currency amount it stands for. A refund reaching the remaining balance uses the exact
+     * remaining amounts on both sides, so no rounding leftover (e.g. 0.01) remains.
+     *
+     * @return array{charged: float, order: float, full: bool}
+     */
+    public static function splitRefund(float $refundCharged, float $remainingCharged, float $remainingOrder, float $rate): array
+    {
+        if ($refundCharged >= $remainingCharged - self::EPSILON) {
+            return ['charged' => round($remainingCharged, 2), 'order' => round($remainingOrder, 2), 'full' => true];
+        }
+
+        return [
+            'charged' => round($refundCharged, 2),
+            'order' => min(round($remainingOrder, 2), self::fromCharged($refundCharged, $rate)),
+            'full' => false,
+        ];
+    }
+
+    /**
+     * Split a refund given in the base currency (a Magento credit memo) into the amount sent to
+     * CMI. A refund reaching the remaining balance sends the exact remaining charged amount, so
+     * no rounding leftover (e.g. 0.01) remains on CMI.
+     *
+     * @param float $rateBase charged currency per 1 unit of the base currency, frozen at payment
+     *
+     * @return array{charged: float, base: float, full: bool}
+     */
+    public static function refundFromBase(float $refundBase, float $remainingBase, float $remainingCharged, float $rateBase): array
+    {
+        if ($refundBase >= $remainingBase - self::EPSILON) {
+            return ['charged' => round($remainingCharged, 2), 'base' => round($remainingBase, 2), 'full' => true];
+        }
+
+        return [
+            'charged' => min(round($remainingCharged, 2), self::toCharged($refundBase, $rateBase)),
+            'base' => round($refundBase, 2),
+            'full' => false,
+        ];
+    }
+
+    /** Parse an amount typed by the merchant ("10,50", "10.50", " 10.5 "); 0.0 when invalid. */
+    public static function parse($raw): float
+    {
+        $value = str_replace([',', ' '], ['.', ''], trim((string) $raw));
+        if ($value === '' || !is_numeric($value)) {
+            return 0.0;
+        }
+        $amount = (float) $value;
+
+        return ($amount > 0 && is_finite($amount)) ? $amount : 0.0;
+    }
+}

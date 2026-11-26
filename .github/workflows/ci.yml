@@ -1,0 +1,47 @@
+# Syntax check on every PHP version the module supports (Magento 2.4.6 to 2.4.9), unit tests,
+# translations and Magento's coding standard.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, simplexml, mbstring, intl
+          coverage: none
+      - name: Syntax
+        run: find . -name '*.php' -o -name '*.phtml' | grep -v '^./vendor/' | xargs -n1 php -l > /dev/null
+      - name: Unit tests
+        run: php tests/run-tests.php
+      - name: Translations
+        run: php tools/i18n-check.php
+
+  coding-standard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: module
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer
+      - name: Magento coding standard
+        run: |
+          mkdir standard && cd standard
+          composer require --no-interaction --no-progress magento/magento-coding-standard
+          vendor/bin/phpcs --standard=Magento2 --severity=10 --extensions=php,phtml --ignore=*/tests/*,*/tools/* ../module

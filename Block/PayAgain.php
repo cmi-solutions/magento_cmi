@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * CMI payment module for Magento 2.
+ *
+ * @author    CMI
+ * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+
+namespace CMI\Payment\Block;
+
+use CMI\Payment\Model\Front\PaymentStarter;
+use CMI\Payment\Model\Service\ResultLinks;
+use CMI\Payment\Model\TransactionRepository;
+use Magento\Framework\Registry;
+use Magento\Framework\View\Element\Template;
+use Magento\Framework\View\Element\Template\Context;
+use Magento\Sales\Model\Order;
+
+/** "Pay again" in the customer's order details, for a CMI payment not completed. */
+class PayAgain extends Template
+{
+    /** @var Registry */
+    private $registry;
+    /** @var TransactionRepository */
+    private $repository;
+    /** @var PaymentStarter */
+    private $starter;
+    /** @var ResultLinks */
+    private $links;
+
+    public function __construct(Context $context, Registry $registry, TransactionRepository $repository, PaymentStarter $starter, ResultLinks $links, array $data = [])
+    {
+        parent::__construct($context, $data);
+        $this->registry = $registry;
+        $this->repository = $repository;
+        $this->starter = $starter;
+        $this->links = $links;
+    }
+
+    public function getRetryUrl(): string
+    {
+        $order = $this->registry->registry('current_order');
+        if (!$order instanceof Order || !$order->getId()) {
+            return '';
+        }
+        $transaction = $this->repository->findByOrderId((int) $order->getId());
+        if (!$transaction || !$this->starter->canPay($order, $transaction)) {
+            return '';
+        }
+
+        return $this->links->retryUrl($order);
+    }
+}
