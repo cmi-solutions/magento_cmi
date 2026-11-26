@@ -47,6 +47,8 @@ class ConfigProvider implements ConfigProviderInterface
                     'description' => $this->settings->description($storeId),
                     'cardsUrl' => $this->assets->getUrlWithParams('CMI_Payment::images/cards.png', ['_secure' => true]),
                     'redirectUrl' => $this->url->getUrl('cmi/payment/redirect', ['_secure' => true]),
+                    // Shown to customers too, so a shop opened by mistake in test mode is noticed.
+                    'testMode' => $this->settings->isTestMode($storeId),
                 ],
             ],
         ];

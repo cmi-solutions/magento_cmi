@@ -10,4 +10,12 @@
     <type name="Magento\Sales\Block\Adminhtml\Order\View">
         <plugin name="cmi_payment_order_view_buttons" type="CMI\Payment\Plugin\OrderViewButtons"/>
     </type>
+    <!-- Warning on every admin page while CMI is offered on its test platform. -->
+    <type name="Magento\Framework\Notification\MessageList">
+        <arguments>
+            <argument name="messages" xsi:type="array">
+                <item name="cmi_payment_test_mode" xsi:type="string">CMI\Payment\Model\Notification\TestModeMessage</item>
+            </argument>
+        </arguments>
+    </type>
 </config>

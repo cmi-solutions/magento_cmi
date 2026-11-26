@@ -127,7 +127,7 @@ class OrderUpdater
             $payment->registerAuthorizationNotification((float) $order->getBaseGrandTotal());
         }
         $order->setState(Order::STATE_PROCESSING)->setStatus(Settings::STATUS_PREAUTHORIZED);
-        $order->addCommentToStatusHistory($message, Settings::STATUS_PREAUTHORIZED);
+        $order->addCommentToStatusHistory($this->withTestNotice($message, $transaction), Settings::STATUS_PREAUTHORIZED);
         $this->orderRepository->save($order);
         $this->sendOrderEmail($order);
     }
@@ -165,7 +165,7 @@ class OrderUpdater
         }
         $status = $this->settings->capturedStatus((int) $order->getStoreId());
         $order->setState(Order::STATE_PROCESSING)->setStatus($status);
-        $order->addCommentToStatusHistory($message, $status);
+        $order->addCommentToStatusHistory($this->withTestNotice($message, $transaction), $status);
 
         $save = $this->dbTransactionFactory->create();
         if ($invoice instanceof Invoice) {
@@ -226,6 +226,16 @@ class OrderUpdater
         } catch (\Exception $e) {
             $this->log->error('CMI: order e-mail of order ' . $order->getIncrementId() . ' not sent: ' . $e->getMessage());
         }
+    }
+
+    /** Payments made on CMI's test platform say so on the order: no real money was taken. */
+    private function withTestNotice(string $message, Transaction $transaction): string
+    {
+        if ($transaction->text('environment') !== Settings::ENV_TEST) {
+            return $message;
+        }
+
+        return $message . ' ' . __('TEST: paid on CMI\'s test platform, no real payment was made. Do not ship this order.');
     }
 
     /** Magento transaction ID: CMI's TransId, unique per order. */

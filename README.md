@@ -72,7 +72,7 @@ Go to **Stores > Configuration > Sales > Payment Methods > CMI - bank card payme
 | CMI platform | **Test** (no real payment) or **Production** (real payments). |
 | Client ID | Provided by CMI, for example `600XXXXXX`. |
 | Store key (hash key) | The secret key set in your CMI merchant center. It must not contain the word "SKS". Once saved, it is never shown again. |
-| Payment page URL | Leave empty: the platform's address is used (`https://payment.cmi.co.ma/fim/est3Dgate` or `https://testpayment.cmi.co.ma/fim/est3Dgate`). Enter one only if CMI gives you another address. |
+| Payment page URL | Leave empty: the platform's address is used (`https://payment.cmi.co.ma/fim/est3Dgate` or `https://testpayment.cmi.co.ma/fim/est3Dgate`). Enter one only if CMI gives you another address. Only CMI's own addresses (`cmi.co.ma`) are accepted here and for the CMI API URL: card details and the API password go there. A developer can allow other hosts (a proxy, a test mock) with `php bin/magento config:set --lock-env payment/cmiecom/allow_custom_hosts 1`. |
 
 ### Payment setup
 

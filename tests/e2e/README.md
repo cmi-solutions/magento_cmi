@@ -52,6 +52,8 @@ docker compose down -v           # remove everything
 | `late-approval` | a payment approved after the order was cancelled is not captured, and Void at CMI voids it |
 | `pay-again-account` | Pay again in the customer's order details, not once paid |
 | `replay` | the customer's copy of CMI's result reaches the callback first: CMI's own callback still gets `ACTION=POSTAUTH` and captures; capture check captures through the API, or puts the order on hold |
+| `test-mode` | test platform shown at checkout, on the paid order and in an admin system message; none of it in production |
+| `settings-hosts` | only CMI's https hosts accepted for its addresses, unless the deployment allows others |
 | `encoded-oid` | an OrderId rewritten with HTML entities keeps its signature but resolves only to its own order; malformed OrderIds refused |
 
 `admin-acl.php` (run in a shop: `docker compose exec -u www-data m249 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can. On `m246`, Magento 2.4.6's admin pages fail in developer mode with the `fr_FR` locale and the image's ICU 76 (core `Calendar.php`): run it after `php bin/magento config:set general/locale/code en_US`.

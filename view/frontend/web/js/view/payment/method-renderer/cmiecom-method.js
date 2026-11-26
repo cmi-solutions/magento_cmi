@@ -25,6 +25,16 @@ define([
             return this.cmiConfig().description || '';
         },
 
+        isTestMode: function () {
+            return !!this.cmiConfig().testMode;
+        },
+
+        getTitle: function () {
+            var title = this._super();
+
+            return this.isTestMode() ? title + ' (TEST)' : title;
+        },
+
         getCardsUrl: function () {
             return this.cmiConfig().cardsUrl || '';
         },

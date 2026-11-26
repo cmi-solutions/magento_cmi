@@ -689,6 +689,46 @@ $scenarios['encoded-oid'] = static function (): void {
     check('OrderId that is not well-formed once decoded: refused', callback($fields)['status'] === 400);
 };
 
+$scenarios['test-mode'] = static function (): void {
+    // The bench runs on the test platform (environment = test).
+    $config = make(\CMI\Payment\Model\Ui\ConfigProvider::class)->getConfig()['payment'][Settings::METHOD_CODE];
+    check('checkout: test mode shown to the customer', $config['testMode'] === true);
+    $order = placeOrder();
+    pay($order, 'approve');
+    $comments = implode(' ', array_map(static function ($item): string {
+        return (string) $item->getComment();
+    }, order((int) $order->getId())->getStatusHistories()));
+    check('order paid in test mode says it is not a real payment', strpos($comments, 'TEST') !== false, $comments);
+    $message = make(\CMI\Payment\Model\Notification\TestModeMessage::class);
+    check('admin system message while in test mode', $message->isDisplayed() && strpos($message->getText(), 'test platform') !== false);
+    setting('environment', 'production');
+    try {
+        check('no system message in production', !make(\CMI\Payment\Model\Notification\TestModeMessage::class)->isDisplayed());
+        check('checkout: no test notice in production', make(\CMI\Payment\Model\Ui\ConfigProvider::class)->getConfig()['payment'][Settings::METHOD_CODE]['testMode'] === false);
+    } finally {
+        setting('environment', 'test');
+    }
+};
+
+$scenarios['settings-hosts'] = static function (): void {
+    $save = static function (string $url): string {
+        $field = make(\CMI\Payment\Model\Config\Backend\HttpsUrl::class);
+        $field->setPath('payment/cmiecom/api_url')->setValue($url);
+
+        return attempt(static function () use ($field): void {
+            $field->beforeSave();
+        });
+    };
+    setting('allow_custom_hosts', '0');
+    check('CMI\'s API address accepted', $save('https://payment.cmi.co.ma/fim/api') === '');
+    check('another https host refused', stripos($save('https://evil.example/fim/api'), 'cmi.co.ma') !== false);
+    check('look-alike host refused', $save('https://payment.cmi.co.ma.evil.example/fim/api') !== '');
+    check('plain http refused', stripos($save('http://payment.cmi.co.ma/fim/api'), 'https://') !== false);
+    setting('allow_custom_hosts', '1');
+    check('another host accepted once the deployment allows it', $save('https://cmi.test/fim/api') === '');
+    setting('allow_custom_hosts', '0');
+};
+
 // ── Run ─────────────────────────────────────────────────────────────────────
 
 $wanted = array_slice($argv, 1) ?: array_keys($scenarios);

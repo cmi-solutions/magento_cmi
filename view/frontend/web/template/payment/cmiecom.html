@@ -21,6 +21,9 @@
         <!-- ko foreach: getRegion('messages') -->
         <!-- ko template: getTemplate() --><!-- /ko -->
         <!--/ko-->
+        <!-- ko if: isTestMode() -->
+        <div class="message warning cmi-test-mode"><span data-bind="i18n: 'Test mode: this shop uses CMI\'s test platform. No real payment is made and the order will not be paid.'"></span></div>
+        <!-- /ko -->
         <!-- ko if: getDescription() -->
         <p class="cmi-description" data-bind="text: getDescription()"></p>
         <!-- /ko -->
