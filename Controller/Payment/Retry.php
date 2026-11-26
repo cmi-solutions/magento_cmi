@@ -16,6 +16,8 @@ use CMI\Payment\Model\Front\PaymentStarter;
 use CMI\Payment\Model\Front\RawPage;
 use CMI\Payment\Model\Log;
 use CMI\Payment\Model\Service\ResultLinks;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
@@ -24,7 +26,7 @@ use Magento\Framework\Controller\ResultInterface;
 /**
  * "Pay again": a new attempt to pay an order whose payment was declined or not completed.
  */
-class Retry implements HttpGetActionInterface
+class Retry extends Action implements HttpGetActionInterface
 {
     /** @var RequestInterface */
     private $request;
@@ -32,8 +34,6 @@ class Retry implements HttpGetActionInterface
     private $orderFromLink;
     /** @var PaymentStarter */
     private $starter;
-    /** @var ResultFactory */
-    private $resultFactory;
     /** @var RawPage */
     private $rawPage;
     /** @var ResultLinks */
@@ -41,8 +41,17 @@ class Retry implements HttpGetActionInterface
     /** @var Log */
     private $log;
 
-    public function __construct(RequestInterface $request, OrderFromLink $orderFromLink, PaymentStarter $starter, ResultFactory $resultFactory, RawPage $rawPage, ResultLinks $links, Log $log)
-    {
+    public function __construct(
+        Context $context,
+        RequestInterface $request,
+        OrderFromLink $orderFromLink,
+        PaymentStarter $starter,
+        ResultFactory $resultFactory,
+        RawPage $rawPage,
+        ResultLinks $links,
+        Log $log
+    ) {
+        parent::__construct($context);
         $this->request = $request;
         $this->orderFromLink = $orderFromLink;
         $this->starter = $starter;

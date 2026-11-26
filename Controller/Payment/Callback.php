@@ -14,6 +14,8 @@ namespace CMI\Payment\Controller\Payment;
 use CMI\Payment\Model\Front\RawPage;
 use CMI\Payment\Model\Log;
 use CMI\Payment\Model\Service\CallbackHandler;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\Http;
@@ -26,7 +28,7 @@ use Magento\Framework\Controller\ResultInterface;
  * answer: ACTION=POSTAUTH captures the payment, APPROVED keeps it pre-authorized.
  * Authenticated by CMI's signature (store key), not by Magento's form key.
  */
-class Callback implements HttpPostActionInterface, CsrfAwareActionInterface
+class Callback extends Action implements HttpPostActionInterface, CsrfAwareActionInterface
 {
     /** @var Http */
     private $request;
@@ -37,8 +39,9 @@ class Callback implements HttpPostActionInterface, CsrfAwareActionInterface
     /** @var Log */
     private $log;
 
-    public function __construct(Http $request, CallbackHandler $handler, RawPage $rawPage, Log $log)
+    public function __construct(Context $context, Http $request, CallbackHandler $handler, RawPage $rawPage, Log $log)
     {
+        parent::__construct($context);
         $this->request = $request;
         $this->handler = $handler;
         $this->rawPage = $rawPage;

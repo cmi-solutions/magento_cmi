@@ -16,6 +16,8 @@ use CMI\Payment\Model\Front\OrderFromLink;
 use CMI\Payment\Model\Payment\PaymentState;
 use CMI\Payment\Model\TransactionRepository;
 use Magento\Checkout\Model\Session as CheckoutSession;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
@@ -26,7 +28,7 @@ use Magento\Framework\View\Result\PageFactory;
  * The payment result for the customer: Magento's order success page once the payment is
  * captured or authorized, otherwise a page explaining the result, with "Pay again".
  */
-class Result implements HttpGetActionInterface
+class Result extends Action implements HttpGetActionInterface
 {
     /** @var RequestInterface */
     private $request;
@@ -38,12 +40,11 @@ class Result implements HttpGetActionInterface
     private $customerResult;
     /** @var CheckoutSession */
     private $checkoutSession;
-    /** @var ResultFactory */
-    private $resultFactory;
     /** @var PageFactory */
     private $pageFactory;
 
     public function __construct(
+        Context $context,
         RequestInterface $request,
         OrderFromLink $orderFromLink,
         TransactionRepository $repository,
@@ -52,6 +53,7 @@ class Result implements HttpGetActionInterface
         ResultFactory $resultFactory,
         PageFactory $pageFactory
     ) {
+        parent::__construct($context);
         $this->request = $request;
         $this->orderFromLink = $orderFromLink;
         $this->repository = $repository;

@@ -16,6 +16,8 @@ use CMI\Payment\Model\Front\RawPage;
 use CMI\Payment\Model\Log;
 use CMI\Payment\Model\Service\ResultLinks;
 use Magento\Checkout\Model\Session as CheckoutSession;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
@@ -23,14 +25,12 @@ use Magento\Framework\Controller\ResultInterface;
 /**
  * After Place Order: sends the customer to CMI's payment page with the order just placed.
  */
-class Redirect implements HttpGetActionInterface
+class Redirect extends Action implements HttpGetActionInterface
 {
     /** @var CheckoutSession */
     private $checkoutSession;
     /** @var PaymentStarter */
     private $starter;
-    /** @var ResultFactory */
-    private $resultFactory;
     /** @var RawPage */
     private $rawPage;
     /** @var ResultLinks */
@@ -38,8 +38,16 @@ class Redirect implements HttpGetActionInterface
     /** @var Log */
     private $log;
 
-    public function __construct(CheckoutSession $checkoutSession, PaymentStarter $starter, ResultFactory $resultFactory, RawPage $rawPage, ResultLinks $links, Log $log)
-    {
+    public function __construct(
+        Context $context,
+        CheckoutSession $checkoutSession,
+        PaymentStarter $starter,
+        ResultFactory $resultFactory,
+        RawPage $rawPage,
+        ResultLinks $links,
+        Log $log
+    ) {
+        parent::__construct($context);
         $this->checkoutSession = $checkoutSession;
         $this->starter = $starter;
         $this->resultFactory = $resultFactory;

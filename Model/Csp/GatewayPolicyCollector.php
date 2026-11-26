@@ -12,15 +12,18 @@ declare(strict_types=1);
 namespace CMI\Payment\Model\Csp;
 
 use CMI\Payment\Model\Config\Settings;
-use Magento\Csp\Api\PolicyCollectorInterface;
 use Magento\Csp\Model\Policy\FetchPolicy;
 use Magento\Store\Model\StoreManagerInterface;
 
 /**
  * Allows the payment form to post to the payment page address entered in the settings, when it
  * is not one of CMI's own (csp_whitelist.xml lists those).
+ *
+ * Magento's Content Security Policy module arrived in 2.3.5: this class does not declare its
+ * Magento\Csp\Api\PolicyCollectorInterface, so it still loads (and setup:di:compile still runs)
+ * on 2.3.0 to 2.3.4. Magento_Csp only calls collect(), the one method of that interface.
  */
-class GatewayPolicyCollector implements PolicyCollectorInterface
+class GatewayPolicyCollector
 {
     /** @var Settings */
     private $settings;

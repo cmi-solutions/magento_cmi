@@ -6,34 +6,33 @@
  */
 
 /** @var \Magento\Framework\View\Element\Template $block */
-/** @var \Magento\Framework\Escaper $escaper */
 $result = (array) $block->getData('result');
 if (!$result) {
     return;
 }
 $warning = in_array($result['state'], ['failed', 'client_cancelled'], true);
 ?>
-<div class="cmi-payment-result" id="cmi-payment-result" data-state="<?= $escaper->escapeHtmlAttr($result['state']) ?>">
-    <p><?= $escaper->escapeHtml(__('Order number: %1', $result['increment_id'])) ?></p>
+<div class="cmi-payment-result" id="cmi-payment-result" data-state="<?= $block->escapeHtmlAttr($result['state']) ?>">
+    <p><?= $block->escapeHtml(__('Order number: %1', $result['increment_id'])) ?></p>
     <div class="message <?= $warning ? 'warning' : 'info' ?>">
-        <div><?= $escaper->escapeHtml($result['message']) ?></div>
+        <div><?= $block->escapeHtml($result['message']) ?></div>
     </div>
     <div class="actions-toolbar">
         <div class="primary">
             <?php if ($result['retry_url']): ?>
-                <a class="action primary" id="cmi-pay-again" href="<?= $escaper->escapeUrl($result['retry_url']) ?>">
-                    <span><?= $escaper->escapeHtml(__('Pay again by card')) ?></span>
+                <a class="action primary" id="cmi-pay-again" href="<?= $block->escapeUrl($result['retry_url']) ?>">
+                    <span><?= $block->escapeHtml(__('Pay again by card')) ?></span>
                 </a>
             <?php elseif ($result['confirming']): ?>
-                <a class="action primary" href="<?= $escaper->escapeUrl($result['refresh_url']) ?>">
-                    <span><?= $escaper->escapeHtml(__('Refresh')) ?></span>
+                <a class="action primary" href="<?= $block->escapeUrl($result['refresh_url']) ?>">
+                    <span><?= $block->escapeHtml(__('Refresh')) ?></span>
                 </a>
             <?php endif; ?>
         </div>
         <div class="secondary">
-            <a class="action" href="<?= $escaper->escapeUrl($block->getUrl('sales/order/history')) ?>"><span><?= $escaper->escapeHtml(__('See my orders')) ?></span></a>
+            <a class="action" href="<?= $block->escapeUrl($block->getUrl('sales/order/history')) ?>"><span><?= $block->escapeHtml(__('See my orders')) ?></span></a>
             &middot;
-            <a class="action" href="<?= $escaper->escapeUrl($block->getUrl('contact')) ?>"><span><?= $escaper->escapeHtml(__('Contact us')) ?></span></a>
+            <a class="action" href="<?= $block->escapeUrl($block->getUrl('contact')) ?>"><span><?= $block->escapeHtml(__('Contact us')) ?></span></a>
         </div>
     </div>
 </div>

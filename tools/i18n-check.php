@@ -10,6 +10,9 @@ declare(strict_types=1);
  *   php tools/i18n-check.php --missing print the missing texts as CSV lines
  */
 $root = dirname(__DIR__);
+// No escape character in the CSV files (backslashes are plain text). PHP before 7.4 needs one: the
+// translations hold no backslash, so its default reads them the same.
+const CSV_ESCAPE = PHP_VERSION_ID >= 70400 ? '' : '\\';
 $texts = [];
 
 $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
@@ -77,7 +80,7 @@ if (in_array('--missing', $argv, true)) {
     $out = fopen('php://stdout', 'w');
     foreach (array_keys($texts) as $text) {
         if (!isset($known[$text])) {
-            fputcsv($out, [$text, ''], ',', '"', '');
+            fputcsv($out, [$text, ''], ',', '"', CSV_ESCAPE);
         }
     }
     exit(0);
@@ -114,7 +117,7 @@ function read(string $file): array
         return $rows;
     }
     $handle = fopen($file, 'r');
-    while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+    while (($row = fgetcsv($handle, 0, ',', '"', CSV_ESCAPE)) !== false) {
         if (count($row) >= 2) {
             $rows[$row[0]] = $row[1];
         }

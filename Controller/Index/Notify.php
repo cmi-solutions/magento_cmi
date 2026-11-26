@@ -15,6 +15,8 @@ use CMI\Payment\Model\Front\RawPage;
 use CMI\Payment\Model\Log;
 use CMI\Payment\Model\Service\CallbackHandler;
 use CMI\Payment\Model\Service\ResultLinks;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\Http;
@@ -28,7 +30,7 @@ use Magento\Framework\Controller\ResultInterface;
  * update. Version 1.x also sent customers' browsers here ("Redirection automatique"): those
  * posts only show the result, as the return of version 2 does.
  */
-class Notify implements HttpPostActionInterface, CsrfAwareActionInterface
+class Notify extends Action implements HttpPostActionInterface, CsrfAwareActionInterface
 {
     /** @var Http */
     private $request;
@@ -38,13 +40,19 @@ class Notify implements HttpPostActionInterface, CsrfAwareActionInterface
     private $rawPage;
     /** @var ResultLinks */
     private $links;
-    /** @var ResultFactory */
-    private $resultFactory;
     /** @var Log */
     private $log;
 
-    public function __construct(Http $request, CallbackHandler $handler, RawPage $rawPage, ResultLinks $links, ResultFactory $resultFactory, Log $log)
-    {
+    public function __construct(
+        Context $context,
+        Http $request,
+        CallbackHandler $handler,
+        RawPage $rawPage,
+        ResultLinks $links,
+        ResultFactory $resultFactory,
+        Log $log
+    ) {
+        parent::__construct($context);
         $this->request = $request;
         $this->handler = $handler;
         $this->rawPage = $rawPage;

@@ -22,7 +22,7 @@ RUN sed -i 's#http://deb.debian.org#https://deb.debian.org#g' /etc/apt/sources.l
     echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive; \
     apt-get -o Acquire::Retries=5 update \
     && apt-get -o Acquire::Retries=5 install -y --no-install-recommends libicu-dev libxslt1-dev libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev unzip default-mysql-client \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && if php -r 'exit(PHP_VERSION_ID < 70400 ? 0 : 1);'; then docker-php-ext-configure gd --with-freetype-dir=/usr --with-jpeg-dir=/usr; else docker-php-ext-configure gd --with-freetype --with-jpeg; fi \
     && docker-php-ext-install -j"$(nproc)" bcmath gd intl pdo_mysql soap xsl zip sockets \
     && (docker-php-ext-install ftp || true) \
     && (php -m | grep -qi opcache || docker-php-ext-install opcache) \

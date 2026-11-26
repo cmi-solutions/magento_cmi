@@ -1,4 +1,4 @@
-# Test bench of the version_2.4 package: Magento 2.4.9 (PHP 8.5) and 2.4.0-p1 (PHP 7.4) with a mock
+# Test bench of the version_2.3 package: Magento 2.3.7-p4 (PHP 7.4) and 2.3.0 (PHP 7.2) with a mock
 # of CMI (payment page + XML API over HTTPS). See tests/e2e/README.md.
 name: cmi-magento-e2e
 
@@ -9,9 +9,9 @@ x-magento: &magento
     CMI_BENCH: "1"
 
 services:
-  # MySQL 8.4 for Magento 2.4.9.
-  mysql:
-    image: mysql:8.4
+  # MySQL 5.7, supported by every Magento 2.3 release.
+  mysql57:
+    image: mysql:5.7
     environment:
       MYSQL_ROOT_PASSWORD: root
     volumes:
@@ -21,50 +21,39 @@ services:
       interval: 5s
       retries: 40
 
-  # MariaDB 10.4 for Magento 2.4.0 (it does not support MySQL 8.4).
-  mariadb:
-    image: mariadb:10.4
-    environment:
-      MARIADB_ROOT_PASSWORD: root
-      MARIADB_DATABASE: m240
-    healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect"]
-      interval: 5s
-      retries: 40
-
-  m249:
-    <<: *magento
-    build:
-      context: .
-      args:
-        PHP_VERSION: "8.5"
-        MAGENTO_VERSION: "2.4.9"
-    image: cmi-bench/magento:2.4.9
-    depends_on:
-      mysql:
-        condition: service_healthy
-    ports:
-      - "8091:80"
-
-  m240:
+  m237:
     <<: *magento
     build:
       context: .
       args:
         PHP_VERSION: "7.4"
-        MAGENTO_VERSION: "2.4.0-p1"
+        MAGENTO_VERSION: "2.3.7-p4"
         COMPOSER_FLAGS: "--no-plugins"
-        COMPOSER_PREPARE: >-
-          composer require --no-update laminas/laminas-dependency-plugin:^2.1 magento/magento-composer-installer:^0.2
-          && composer require --dev --no-update dealerdirect/phpcodesniffer-composer-installer:^0.7
-          && composer update laminas/laminas-dependency-plugin magento/magento-composer-installer dealerdirect/phpcodesniffer-composer-installer
-          --with-dependencies --no-install --no-interaction --no-progress --no-plugins
-    image: cmi-bench/magento:2.4.0-p1
+    image: cmi-bench/magento:2.3.7-p4
     depends_on:
-      mariadb:
+      mysql57:
         condition: service_healthy
     ports:
-      - "8094:80"
+      - "8095:80"
+
+  m230:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "7.2"
+        MAGENTO_VERSION: "2.3.0"
+        COMPOSER_FLAGS: "--no-plugins"
+        COMPOSER_PREPARE: >-
+          composer require --no-update magento/magento-composer-installer:^0.2
+          && composer update magento/magento-composer-installer composer/composer
+          --with-dependencies --no-security-blocking --no-install --no-interaction --no-progress --no-plugins
+    image: cmi-bench/magento:2.3.0
+    depends_on:
+      mysql57:
+        condition: service_healthy
+    ports:
+      - "8096:80"
 
   # Mock of CMI: payment page (/fim/est3Dgate) and XML API (/fim/api), plain HTTP inside.
   cmi-app:
@@ -83,7 +72,8 @@ services:
       CMI_API_USER: apiuser
       CMI_API_PASSWORD: apipass
       # The shops as seen from inside the network (callbacks).
-      SHOP_HOSTS: "localhost:8091=m249:80,localhost:8094=m240:80"
+      # (m249 is the 2.4.9 shop of the version_2.4 bench, kept for manual tests when it runs.)
+      SHOP_HOSTS: "localhost:8095=m237:80,localhost:8096=m230:80,localhost:8091=m249:80"
 
   # HTTPS in front of the mock (the module only calls an https:// API).
   cmi:

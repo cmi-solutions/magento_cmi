@@ -20,6 +20,8 @@ use CMI\Payment\Model\Service\ResultLinks;
 use CMI\Payment\Model\Service\TransactionManager;
 use CMI\Payment\Model\Transaction;
 use CMI\Payment\Model\TransactionRepository as Repo;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
@@ -31,7 +33,7 @@ use Magento\Sales\Model\Order;
  * CMI shows no payment for it: this link never undoes a payment, only the merchant can void or
  * refund one.
  */
-class Cancel implements HttpGetActionInterface
+class Cancel extends Action implements HttpGetActionInterface
 {
     /** @var RequestInterface */
     private $request;
@@ -47,12 +49,11 @@ class Cancel implements HttpGetActionInterface
     private $settings;
     /** @var ResultLinks */
     private $links;
-    /** @var ResultFactory */
-    private $resultFactory;
     /** @var Log */
     private $log;
 
     public function __construct(
+        Context $context,
         RequestInterface $request,
         OrderFromLink $orderFromLink,
         Repo $repository,
@@ -63,6 +64,7 @@ class Cancel implements HttpGetActionInterface
         ResultFactory $resultFactory,
         Log $log
     ) {
+        parent::__construct($context);
         $this->request = $request;
         $this->orderFromLink = $orderFromLink;
         $this->repository = $repository;

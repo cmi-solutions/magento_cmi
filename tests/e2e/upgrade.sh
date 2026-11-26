@@ -2,15 +2,15 @@
 # Upgrade test from version 1.4.7 (cmi_cmiecom): removes version 2 and its data from a bench shop,
 # installs 1.4.7 with 1.x settings and orders, then updates to the working tree as the README
 # says (delete app/code/cmi/cmiecom, unzip 2.0.0, setup:upgrade) and checks the result.
-# Usage: CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip tests/e2e/upgrade.sh m240
+# Usage: CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip tests/e2e/upgrade.sh m230
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
-service="${1:-m240}"
+service="${1:-m230}"
 zip="${CMI_LEGACY_ZIP:?set CMI_LEGACY_ZIP to the 1.4.7 package (it holds cmi/cmiecom/...)}"
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 container="$(docker compose ps -q "$service")"
-case "$service" in m249) db=m249; host=mysql ;; *) db=m240; host=mariadb ;; esac
+db="$service"; host=mysql57
 sql() { docker exec -i "$container" mysql --skip-ssl -h"$host" -uroot -proot "$db" -e "$1"; }
 
 echo "--- remove version 2 and its data"

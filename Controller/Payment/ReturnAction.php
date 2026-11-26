@@ -14,6 +14,8 @@ namespace CMI\Payment\Controller\Payment;
 use CMI\Payment\Model\Log;
 use CMI\Payment\Model\Service\CallbackHandler;
 use CMI\Payment\Model\Service\ResultLinks;
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\CsrfAwareActionInterface;
@@ -32,7 +34,7 @@ use Magento\Framework\Message\ManagerInterface;
  * The POST carries no session cookie (it comes from CMI's site), so it is only verified and
  * redirected; the result page is shown on the following GET.
  */
-class ReturnAction implements HttpPostActionInterface, HttpGetActionInterface, CsrfAwareActionInterface
+class ReturnAction extends Action implements HttpPostActionInterface, HttpGetActionInterface, CsrfAwareActionInterface
 {
     /** @var Http */
     private $request;
@@ -40,15 +42,21 @@ class ReturnAction implements HttpPostActionInterface, HttpGetActionInterface, C
     private $handler;
     /** @var ResultLinks */
     private $links;
-    /** @var ResultFactory */
-    private $resultFactory;
     /** @var ManagerInterface */
     private $messages;
     /** @var Log */
     private $log;
 
-    public function __construct(Http $request, CallbackHandler $handler, ResultLinks $links, ResultFactory $resultFactory, ManagerInterface $messages, Log $log)
-    {
+    public function __construct(
+        Context $context,
+        Http $request,
+        CallbackHandler $handler,
+        ResultLinks $links,
+        ResultFactory $resultFactory,
+        ManagerInterface $messages,
+        Log $log
+    ) {
+        parent::__construct($context);
         $this->request = $request;
         $this->handler = $handler;
         $this->links = $links;

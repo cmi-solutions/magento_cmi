@@ -4,14 +4,14 @@ Two Magento shops (the lowest and highest version of this branch's package) and 
 
 | Service | Address | |
 | --- | --- | --- |
-| `m249` | http://localhost:8091 (admin: `/admin`) | Magento 2.4.9, PHP 8.5, MySQL 8.4 |
-| `m240` | http://localhost:8094 (admin: `/admin`) | Magento 2.4.0-p1, PHP 7.4, MariaDB 10.4 |
+| `m237` | http://localhost:8095 (admin: `/admin`) | Magento 2.3.7-p4, PHP 7.4, MySQL 5.7 |
+| `m230` | http://localhost:8096 (admin: `/admin`) | Magento 2.3.0, PHP 7.2, MySQL 5.7 |
 | `cmi-app` | http://localhost:8090/fim/est3Dgate | mock payment page (Approve / Decline / Cancel) |
 | `cmi` | https://cmi.test/fim/api (inside the network) | mock XML API, HTTPS with a local CA the shops trust |
 
 Admin login: `admin` / `Test-admin-2026` (test values of this bench only).
 
-The shops are built from Magento's GitHub releases with Composer (no repo.magento.com keys). Magento 2.4.0 and 2.4.1 predate Composer 2 and Packagist no longer serves Composer 1, so the 2.4.0-p1 image first moves its Composer-only plugins (`laminas-dependency-plugin`, `magento-composer-installer`, `phpcodesniffer-composer-installer`) to their Composer 2 releases (`COMPOSER_PREPARE`); Magento's own code is unchanged. Older PHP images use Debian releases that are now only on archive.debian.org. The shops have no sample data and no search engine: the search modules are disabled, so category pages and the storefront search don't work, but product pages, the cart, the checkout, orders and the admin do. The test product is at `/cmi-test-product.html`.
+The shops are built from Magento's GitHub releases with Composer (no repo.magento.com keys). Magento 2.3 predates Composer's `allow-plugins` setting, so its plugins are skipped (`--no-plugins`). 2.3.0 also predates Composer 2, and Packagist no longer serves Composer 1, so its image first moves its Composer plugin (`magento-composer-installer`) to its Composer 2 release, and the `composer/composer` library it needs to 1.10 (`COMPOSER_PREPARE`, without Composer's security-advisory blocking, which refuses every 1.x release); Magento's own code is unchanged. Older PHP images use Debian releases that are now only on archive.debian.org. The shops have no sample data and no search engine: the search modules are disabled, so category pages and the storefront search don't work, but product pages, the cart, the checkout, orders and the admin do. The test product is at `/cmi-test-product.html`.
 
 The mock signs callbacks with the module's own signature code and keeps its transactions in a file inside its container, so captures, voids, refunds and status queries behave like CMI's. Never deploy it.
 
@@ -20,12 +20,12 @@ The mock signs callbacks with the module's own signature code and keeps its tran
 ```
 cd tests/e2e
 docker compose up -d --build     # first start builds the two images (several minutes each)
-./install.sh m249                # once per shop: installs Magento (also m240)
+./install.sh m237                # once per shop: installs Magento (also m230)
 ./run.sh                         # deploy the working tree, configure, run every scenario on both shops
-./run.sh m249                    # one shop
-docker compose exec -u www-data m249 php /cmi-tests/harness.php manual currency   # some scenarios
+./run.sh m237                    # one shop
+docker compose exec -u www-data m237 php /cmi-tests/harness.php manual currency   # some scenarios
 CMI_PACKAGE=/path/to/cmi_magento_v2.0.0.zip ./run.sh   # test a release zip instead of the working tree
-CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip ./upgrade.sh m240   # upgrade test from 1.4.7
+CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip ./upgrade.sh m230   # upgrade test from 1.4.7
 docker compose down -v           # remove everything
 ```
 
@@ -55,6 +55,6 @@ docker compose down -v           # remove everything
 | `settings-hosts` | only CMI's https hosts accepted for its addresses, unless the deployment allows others |
 | `encoded-oid` | an OrderId rewritten with HTML entities keeps its signature but resolves only to its own order; malformed OrderIds refused |
 
-`admin-acl.php` (run in a shop: `docker compose exec -u www-data m249 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can. On Magento 2.4.6 and older's admin pages fail in developer mode with the `fr_FR` locale and the image's ICU 76 (core `Calendar.php`): run it after `php bin/magento config:set general/locale/code en_US`.
+`admin-acl.php` (run in a shop: `docker compose exec -u www-data m237 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can.
 
 `upgrade.sh` removes version 2 and its data from a shop, installs 1.4.7 with 1.x settings (plain-text secrets, a website-level Client ID) and two 1.x orders, then updates as the README says (delete `app/code/cmi/cmiecom`, install 2.0.0, `setup:upgrade`) and checks the settings migration, the order statuses, Check CMI on the order paid with 1.x, and a 1.x payment answered by CMI after the update at the 1.x callback address.

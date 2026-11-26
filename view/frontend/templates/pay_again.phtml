@@ -6,7 +6,6 @@
  */
 
 /** @var \CMI\Payment\Block\PayAgain $block */
-/** @var \Magento\Framework\Escaper $escaper */
 $url = $block->getRetryUrl();
 if ($url === '') {
     return;
@@ -14,7 +13,7 @@ if ($url === '') {
 ?>
 <div class="message warning cmi-pay-again">
     <div>
-        <?= $escaper->escapeHtml(__('The card payment of this order was not completed.')) ?>
-        <a class="action primary" href="<?= $escaper->escapeUrl($url) ?>"><span><?= $escaper->escapeHtml(__('Pay again by card')) ?></span></a>
+        <?= $block->escapeHtml(__('The card payment of this order was not completed.')) ?>
+        <a class="action primary" href="<?= $block->escapeUrl($url) ?>"><span><?= $block->escapeHtml(__('Pay again by card')) ?></span></a>
     </div>
 </div>
