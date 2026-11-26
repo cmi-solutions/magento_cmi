@@ -11,7 +11,7 @@ Two Magento shops (the lowest and highest version of this branch's package) and 
 
 Admin login: `admin` / `Test-admin-2026` (test values of this bench only).
 
-The shops are built from Magento's GitHub releases with Composer (no repo.magento.com keys), without sample data and without a search engine: the search modules are disabled, so category pages and the storefront search don't work, but product pages, the cart, the checkout, orders and the admin do. The test product is at `/cmi-test-product.html`.
+The shops are built from Magento's GitHub releases with Composer (no repo.magento.com keys). Magento 2.4.0 and 2.4.1 predate Composer 2 and Packagist no longer serves Composer 1, so the 2.4.0-p1 image first moves its Composer-only plugins (`laminas-dependency-plugin`, `magento-composer-installer`, `phpcodesniffer-composer-installer`) to their Composer 2 releases (`COMPOSER_PREPARE`); Magento's own code is unchanged. Older PHP images use Debian releases that are now only on archive.debian.org. The shops have no sample data and no search engine: the search modules are disabled, so category pages and the storefront search don't work, but product pages, the cart, the checkout, orders and the admin do. The test product is at `/cmi-test-product.html`.
 
 The mock signs callbacks with the module's own signature code and keeps its transactions in a file inside its container, so captures, voids, refunds and status queries behave like CMI's. Never deploy it.
 

@@ -54,6 +54,11 @@ services:
         PHP_VERSION: "7.4"
         MAGENTO_VERSION: "2.4.0-p1"
         COMPOSER_FLAGS: "--no-plugins"
+        COMPOSER_PREPARE: >-
+          composer require --no-update laminas/laminas-dependency-plugin:^2.1 magento/magento-composer-installer:^0.2
+          && composer require --dev --no-update dealerdirect/phpcodesniffer-composer-installer:^0.7
+          && composer update laminas/laminas-dependency-plugin magento/magento-composer-installer dealerdirect/phpcodesniffer-composer-installer
+          --with-dependencies --no-install --no-interaction --no-progress --no-plugins
     image: cmi-bench/magento:2.4.0-p1
     depends_on:
       mariadb:
