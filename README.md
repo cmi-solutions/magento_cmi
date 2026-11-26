@@ -188,4 +188,4 @@ php tools/i18n-check.php
 
 run the unit tests of the signature, API, payment-state, ownership and currency rules, and check that every text is translated (French and Arabic, same placeholders).
 
-`tests/e2e` holds a test bench with Magento 2.4.9, 2.4.8 and 2.4.6 and a mock of CMI (payment page and XML API); see [tests/e2e/README.md](tests/e2e/README.md).
+`tests/e2e` holds a test bench with Magento 2.4.9 and 2.4.0-p1 and a mock of CMI (payment page and XML API); see [tests/e2e/README.md](tests/e2e/README.md).
