@@ -26,6 +26,7 @@ docker compose up -d --build     # first start builds the three images (several 
 ./run.sh m249                    # one shop
 docker compose exec -u www-data m249 php /cmi-tests/harness.php manual currency   # some scenarios
 CMI_PACKAGE=/path/to/cmi_magento_v2.0.0.zip ./run.sh   # test a release zip instead of the working tree
+CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip ./upgrade.sh m246   # upgrade test from 1.4.7
 docker compose down -v           # remove everything
 ```
 
@@ -46,3 +47,5 @@ docker compose down -v           # remove everything
 | `currency` | EUR order charged in MAD, both amounts sent, credit memo in the base currency |
 | `names` | names in Arabic only refused at checkout |
 | `availability` | CMI offered, and hidden when disabled |
+
+`upgrade.sh` removes version 2 and its data from a shop, installs 1.4.7 with 1.x settings (plain-text secrets, a website-level Client ID) and two 1.x orders, then updates as the README says (delete `app/code/cmi/cmiecom`, install 2.0.0, `setup:upgrade`) and checks the settings migration, the order statuses, Check CMI on the order paid with 1.x, and a 1.x payment answered by CMI after the update at the 1.x callback address.
