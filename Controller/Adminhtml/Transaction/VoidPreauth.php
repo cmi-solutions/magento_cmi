@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -12,18 +10,25 @@ declare(strict_types=1);
 namespace CMI\Payment\Controller\Adminhtml\Transaction;
 
 use CMI\Payment\Model\Payment\PaymentState;
-use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\Exception\NotFoundException;
 
 /**
  * Void at CMI: voids a pre-authorization that Magento no longer manages, for example one
  * approved by CMI after the order was cancelled. Orders with an open authorization use
  * Magento's own Cancel and Void.
  */
-class VoidPreauth extends AbstractAction implements HttpPostActionInterface
+class VoidPreauth extends AbstractAction
 {
-    public function execute(): ResultInterface
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
     {
+        // Magento 2.0 to 2.2 do not restrict actions to an HTTP method.
+        if (!$this->getRequest()->isPost()) {
+            throw new NotFoundException(__('Page not found.'));
+        }
         $order = $this->order();
         $transaction = $order ? $this->transaction($order) : null;
         if (!$order || !$transaction || $transaction->getPaymentState() !== PaymentState::PRE_CONFIRMATION_REQUIRED) {
@@ -39,7 +44,7 @@ class VoidPreauth extends AbstractAction implements HttpPostActionInterface
         }
         $result = $this->manager->void($transaction);
         if ($result->success) {
-            $order->addCommentToStatusHistory($result->message);
+            $order->addStatusHistoryComment($result->message);
             $this->orderRepository->save($order);
             $this->messageManager->addSuccessMessage($result->message);
         } else {

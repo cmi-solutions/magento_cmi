@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Upgrade test, step 2 (version 2.0.0 installed over 1.4.7): settings moved, order statuses,
  * the order paid with 1.x managed by version 2, and the 1.x payment answered by CMI after the
@@ -17,8 +15,17 @@ use Magento\Sales\Model\Order;
 
 $passed = 0;
 $failed = [];
-function check(string $label, bool $condition, string $detail = ''): void
+/**
+ * @return void
+ * @param string $label
+ * @param bool $condition
+ * @param string $detail
+ */
+function check($label, $condition, $detail = '')
 {
+    $label = (string) $label;
+    $condition = (bool) $condition;
+    $detail = (string) $detail;
     global $passed, $failed;
     if ($condition) {
         ++$passed;
@@ -30,7 +37,10 @@ function check(string $label, bool $condition, string $detail = ''): void
 }
 
 $db = get(\Magento\Framework\App\ResourceConnection::class)->getConnection();
-$config = static function (string $field, string $scope = 'default', int $scopeId = 0) use ($db) {
+$config = static function ($field, $scope = 'default', $scopeId = 0) use ($db) {
+    $field = (string) $field;
+    $scope = (string) $scope;
+    $scopeId = (int) $scopeId;
     return $db->fetchOne($db->select()->from($db->getTableName('core_config_data'), ['value'])
         ->where('path = ?', 'payment/cmiecom/' . $field)->where('scope = ?', $scope)->where('scope_id = ?', $scopeId));
 };
@@ -50,7 +60,7 @@ check('1.x settings removed', $config('Secretkey') === false && $config('passwor
 check('title kept', $settings->title(1) === 'CMI');
 check('Order ID prefix generated', (bool) preg_match('/^MG[0-9A-F]{4}-$/', $settings->oidPrefix(1)), $settings->oidPrefix(1));
 $statuses = $db->fetchPairs($db->select()->from($db->getTableName('sales_order_status_state'), ['status', 'state'])->where('status LIKE ?', 'cmi_%'));
-check('order statuses installed', ($statuses['cmi_pending'] ?? '') === 'pending_payment' && ($statuses['cmi_declined'] ?? '') === 'pending_payment' && ($statuses['cmi_preauthorized'] ?? '') === 'processing', json_encode($statuses));
+check('order statuses installed', (isset($statuses['cmi_pending']) ? $statuses['cmi_pending'] : '') === 'pending_payment' && (isset($statuses['cmi_declined']) ? $statuses['cmi_declined'] : '') === 'pending_payment' && (isset($statuses['cmi_preauthorized']) ? $statuses['cmi_preauthorized'] : '') === 'processing', json_encode($statuses));
 
 // The bench's mock CMI: the module's addresses for the rest of the checks.
 $writer = get(\Magento\Framework\App\Config\Storage\WriterInterface::class);

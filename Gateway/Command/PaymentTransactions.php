@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -31,10 +29,14 @@ class PaymentTransactions
         $this->legacy = $legacy;
     }
 
-    /** @throws LocalizedException */
-    public function forOrder(Order $order): Transaction
+    /**
+     * @throws LocalizedException
+     * @param \Magento\Sales\Model\Order $order
+     * @return \CMI\Payment\Model\Transaction
+     */
+    public function forOrder(Order $order)
     {
-        $transaction = $this->repository->findByOrderId((int) $order->getId()) ?? $this->legacy->forOrder($order);
+        $transaction = $this->repository->findByOrderId((int) $order->getId()) !== null ? $this->repository->findByOrderId((int) $order->getId()) : $this->legacy->forOrder($order);
         if (!$transaction) {
             throw new LocalizedException(__('No CMI payment was found for this order.'));
         }
@@ -42,10 +44,17 @@ class PaymentTransactions
         return $transaction;
     }
 
-    /** Magento transaction ID of a CMI operation: CMI's TransId, unique per order. */
-    public static function transactionId(Transaction $transaction, array $answer, string $type): string
+    /**
+     * Magento transaction ID of a CMI operation: CMI's TransId, unique per order.
+     *
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param mixed[] $answer
+     * @param string $type
+     * @return string
+     */
+    public static function transactionId(Transaction $transaction, array $answer, $type)
     {
-        $transId = trim((string) ($answer['TransId'] ?? ''));
+        $transId = trim((string) (isset($answer['TransId']) ? $answer['TransId'] : ''));
 
         return ($transId !== '' ? $transId : $transaction->getOid()) . '-' . $type;
     }

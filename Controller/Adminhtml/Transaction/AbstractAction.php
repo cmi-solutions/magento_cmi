@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -27,7 +25,7 @@ use Magento\Sales\Model\Order;
 /** Actions of the CMI payment tab, allowed by the "CMI payment" permission. */
 abstract class AbstractAction extends Action
 {
-    public const ADMIN_RESOURCE = 'CMI_Payment::actions';
+    const ADMIN_RESOURCE = 'CMI_Payment::actions';
 
     /** @var OrderRepositoryInterface */
     protected $orderRepository;
@@ -52,7 +50,10 @@ abstract class AbstractAction extends Action
         $this->manager = $manager;
     }
 
-    protected function order(): ?Order
+    /**
+     * @return \Magento\Sales\Model\Order|null
+     */
+    protected function order()
     {
         $id = (int) $this->getRequest()->getParam('order_id');
         if ($id <= 0) {
@@ -70,12 +71,20 @@ abstract class AbstractAction extends Action
         return $order;
     }
 
-    protected function transaction(Order $order): ?Transaction
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @return \CMI\Payment\Model\Transaction|null
+     */
+    protected function transaction(Order $order)
     {
-        return $this->repository->findByOrderId((int) $order->getId()) ?? $this->legacy->forOrder($order);
+        return $this->repository->findByOrderId((int) $order->getId()) !== null ? $this->repository->findByOrderId((int) $order->getId()) : $this->legacy->forOrder($order);
     }
 
-    protected function back(?Order $order): Redirect
+    /**
+     * @param \Magento\Sales\Model\Order|null $order
+     * @return \Magento\Backend\Model\View\Result\Redirect
+     */
+    protected function back($order)
     {
         /** @var Redirect $redirect */
         $redirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);

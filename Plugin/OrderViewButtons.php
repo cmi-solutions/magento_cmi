@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -29,7 +27,11 @@ class OrderViewButtons
         $this->authorization = $authorization;
     }
 
-    public function beforeSetLayout(View $subject): void
+    /**
+     * @param \Magento\Sales\Block\Adminhtml\Order\View $subject
+     * @return void
+     */
+    public function beforeSetLayout(View $subject)
     {
         $order = $subject->getOrder();
         if (!$order || !$order->getPayment() || $order->getPayment()->getMethod() !== Settings::METHOD_CODE

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Sets a bench shop up against the mock CMI: module settings, MAD base currency with EUR
  * (1 EUR = 10.8 MAD), Morocco, flat-rate shipping, e-mails off, and a test product.
@@ -20,7 +18,7 @@ use Magento\Framework\Encryption\EncryptorInterface;
 
 $options = ['mode' => 'automatic', 'kit' => 'complete', 'redirect' => '1'];
 foreach (array_slice($argv, 1) as $argument) {
-    [$name, $value] = array_pad(explode('=', $argument, 2), 2, '');
+    list($name, $value) = array_pad(explode('=', $argument, 2), 2, '');
     $options[$name] = $value;
 }
 

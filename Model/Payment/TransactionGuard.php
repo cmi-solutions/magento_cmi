@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -22,35 +20,59 @@ namespace CMI\Payment\Model\Payment;
  */
 class TransactionGuard
 {
-    public const OWNED = 'owned';
-    public const FOREIGN = 'foreign';
-    public const UNVERIFIED = 'unverified';
+    const OWNED = 'owned';
+    const FOREIGN = 'foreign';
+    const UNVERIFIED = 'unverified';
 
     /**
      * Allowed difference between CMI's and the shop's clocks when comparing dates. Wide enough
      * for a time-zone difference; another website's old payments are normally far older.
      */
-    private const CLOCK_MARGIN_SECONDS = 7200;
+    const CLOCK_MARGIN_SECONDS = 7200;
 
     /** CMI back-office times are Moroccan local time. */
-    private const CMI_TIMEZONE = 'Africa/Casablanca';
+    const CMI_TIMEZONE = 'Africa/Casablanca';
 
-    public const PREFIX_MAX_LENGTH = 20;
+    const PREFIX_MAX_LENGTH = 20;
 
-    /** Random prefix for a new install, e.g. "MG7F3A-". */
-    public static function generateOidPrefix(): string
+    /**
+     * Random prefix for a new install, e.g. "MG7F3A-".
+     *
+     * @return string
+     */
+    public static function generateOidPrefix()
     {
-        return 'MG' . strtoupper(bin2hex(random_bytes(2))) . '-';
+        // random_bytes() arrived in PHP 7.0; the prefix only has to differ between shops.
+        if (function_exists('random_bytes')) {
+            $bytes = random_bytes(2);
+        } elseif (function_exists('openssl_random_pseudo_bytes')) {
+            $bytes = openssl_random_pseudo_bytes(2);
+        } else {
+            $bytes = substr(hash('sha256', uniqid('', true), true), 0, 2);
+        }
+
+        return 'MG' . strtoupper(bin2hex($bytes)) . '-';
     }
 
-    /** Only the characters CMI accepts in an OrderId; 20 characters at most. */
-    public static function sanitizeOidPrefix(string $prefix): string
+    /**
+     * Only the characters CMI accepts in an OrderId; 20 characters at most.
+     *
+     * @param string $prefix
+     * @return string
+     */
+    public static function sanitizeOidPrefix($prefix)
     {
         return substr((string) preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix), 0, self::PREFIX_MAX_LENGTH);
     }
 
-    /** Prefix + base, shortening the base (never the prefix) to CMI's 64-character limit. */
-    public static function applyOidPrefix(string $prefix, string $base): string
+    /**
+     * Prefix + base, shortening the base (never the prefix) to CMI's 64-character limit.
+     *
+     * @param string $prefix
+     * @param string $base
+     * @return string
+     */
+    public static function applyOidPrefix($prefix, $base)
     {
         $prefix = self::sanitizeOidPrefix($prefix);
         $base = (string) preg_replace('/[^a-zA-Z0-9_-]/', '', $base);
@@ -58,17 +80,27 @@ class TransactionGuard
         return $prefix . substr($base, 0, 64 - strlen($prefix));
     }
 
-    /** CMI rule: the store key must not contain the word "SKS", in any letter case. */
-    public static function isValidStoreKey(string $key): bool
+    /**
+     * CMI rule: the store key must not contain the word "SKS", in any letter case.
+     *
+     * @param string $key
+     * @return bool
+     */
+    public static function isValidStoreKey($key)
     {
         return stripos($key, 'SKS') === false;
     }
 
-    /** Whether an ORDERSTATUS answer describes an actual transaction. */
-    public static function hasTransaction(array $status): bool
+    /**
+     * Whether an ORDERSTATUS answer describes an actual transaction.
+     *
+     * @param mixed[] $status
+     * @return bool
+     */
+    public static function hasTransaction(array $status)
     {
         foreach (['TRANS_STAT', 'TRANS_ID', 'TransId', 'ORIG_TRANS_AMT'] as $key) {
-            if (trim((string) ($status[$key] ?? '')) !== '') {
+            if (trim((string) (isset($status[$key]) ? $status[$key] : '')) !== '') {
                 return true;
             }
         }
@@ -82,12 +114,14 @@ class TransactionGuard
      * A customer who cancels on CMI's page leaves no transaction. CMI's wording varies
      * ("not found", "No record found", ProcReturnCode 99...), so any answer without
      * transaction data counts as not found. Such an answer cannot be another website's payment.
+     * @param mixed[] $status
+     * @return bool
      */
-    public static function isNotFound(array $status): bool
+    public static function isNotFound(array $status)
     {
-        $errMsg = (string) ($status['ErrMsg'] ?? '');
-        $response = strtolower(trim((string) ($status['Response'] ?? '')));
-        $procCode = trim((string) ($status['ProcReturnCode'] ?? ''));
+        $errMsg = (string) (isset($status['ErrMsg']) ? $status['ErrMsg'] : '');
+        $response = strtolower(trim((string) (isset($status['Response']) ? $status['Response'] : '')));
+        $procCode = trim((string) (isset($status['ProcReturnCode']) ? $status['ProcReturnCode'] : ''));
         if (stripos($errMsg, 'not found') !== false || stripos($errMsg, 'no record') !== false || ($response === 'error' && $procCode === '')) {
             return true;
         }
@@ -95,14 +129,24 @@ class TransactionGuard
         return !self::hasTransaction($status);
     }
 
-    /** Amount in minor units (centimes), the unit of ORIG_TRANS_AMT and CAPTURE_AMT. */
-    public static function toMinorUnits(float $amount): int
+    /**
+     * Amount in minor units (centimes), the unit of ORIG_TRANS_AMT and CAPTURE_AMT.
+     *
+     * @param float $amount
+     * @return int
+     */
+    public static function toMinorUnits($amount)
     {
         return (int) round($amount * 100);
     }
 
-    /** CMI date ("2017-05-20 14:18:00.427") as a Unix time, or null. */
-    public static function parseCmiDatetime(string $value): ?int
+    /**
+     * CMI date ("2017-05-20 14:18:00.427") as a Unix time, or null.
+     *
+     * @param string $value
+     * @return int|null
+     */
+    public static function parseCmiDatetime($value)
     {
         $value = trim($value);
         if ($value === '') {
@@ -125,7 +169,7 @@ class TransactionGuard
      *
      * @return array<int, string[]>
      */
-    public static function historyTokens(array $lines): array
+    public static function historyTokens(array $lines)
     {
         $rows = [];
         foreach ($lines as $line) {
@@ -145,7 +189,7 @@ class TransactionGuard
      *
      * @return array{captured: int, refunded: int}
      */
-    public static function historyTotals(array $lines): array
+    public static function historyTotals(array $lines)
     {
         $captured = 0;
         $refunded = 0;
@@ -171,21 +215,22 @@ class TransactionGuard
      * @param array $ours ids (string[]: TransId / HostRefNum from our signed callbacks and
      *                    our own API calls), amount_minor (?int, amount sent, minor units),
      *                    sent_at (?int, when first sent to CMI)
+     * @return string
      */
-    public static function ownership(array $status, array $history, array $ours): string
+    public static function ownership(array $status, array $history, array $ours)
     {
-        $ownIds = array_values(array_filter(array_map('strval', (array) ($ours['ids'] ?? []))));
+        $ownIds = array_values(array_filter(array_map('strval', (array) (isset($ours['ids']) ? $ours['ids'] : []))));
 
         // 1. One of the identifiers CMI gave us is on the transaction.
         if ($ownIds) {
             $cmiIds = [
-                (string) ($status['TransId'] ?? ''),
-                (string) ($status['TRANS_ID'] ?? ''),
-                (string) ($status['HostRefNum'] ?? ''),
-                (string) ($status['HOST_REF_NUM'] ?? ''),
+                (string) (isset($status['TransId']) ? $status['TransId'] : ''),
+                (string) (isset($status['TRANS_ID']) ? $status['TRANS_ID'] : ''),
+                (string) (isset($status['HostRefNum']) ? $status['HostRefNum'] : ''),
+                (string) (isset($status['HOST_REF_NUM']) ? $status['HOST_REF_NUM'] : ''),
             ];
             foreach (self::historyTokens($history) as $tokens) {
-                array_push($cmiIds, ...$tokens);
+                $cmiIds = array_merge($cmiIds, $tokens);
             }
             if (array_intersect($ownIds, array_filter($cmiIds))) {
                 return self::OWNED;
@@ -196,21 +241,21 @@ class TransactionGuard
         // a new TransId, the PreAuth's is no longer listed after a PostAuth, and CMI captures by
         // itself when answered ACTION=POSTAUTH. Compare the amount and date of the payment
         // (CHARGE_TYPE_CD S), from ORDERSTATUS or, after a refund, from the history.
-        $amountMinor = $ours['amount_minor'] ?? null;
+        $amountMinor = isset($ours['amount_minor']) ? $ours['amount_minor'] : null;
         if ($amountMinor === null) {
             return $ownIds ? self::FOREIGN : self::UNVERIFIED;
         }
         $candidates = [];
-        if (strtoupper(trim((string) ($status['CHARGE_TYPE_CD'] ?? ''))) !== 'C') {
-            $candidates[] = [(string) ($status['ORIG_TRANS_AMT'] ?? ''), (string) ($status['AUTH_DTTM'] ?? '')];
+        if (strtoupper(trim((string) (isset($status['CHARGE_TYPE_CD']) ? $status['CHARGE_TYPE_CD'] : ''))) !== 'C') {
+            $candidates[] = [(string) (isset($status['ORIG_TRANS_AMT']) ? $status['ORIG_TRANS_AMT'] : ''), (string) (isset($status['AUTH_DTTM']) ? $status['AUTH_DTTM'] : '')];
         }
         foreach (self::historyTokens($history) as $tokens) {
             if (count($tokens) >= 6 && strtoupper($tokens[0]) === 'S') {
                 $candidates[] = [$tokens[2], $tokens[4] . ' ' . $tokens[5]];
             }
         }
-        $sentAt = $ours['sent_at'] ?? null;
-        foreach ($candidates as [$cmiAmount, $authDate]) {
+        $sentAt = isset($ours['sent_at']) ? $ours['sent_at'] : null;
+        foreach ($candidates as list($cmiAmount, $authDate)) {
             $cmiAmount = trim($cmiAmount);
             if ($cmiAmount === '' || !ctype_digit($cmiAmount) || (int) $cmiAmount !== (int) $amountMinor) {
                 continue;
@@ -232,8 +277,10 @@ class TransactionGuard
      * @param string $action confirm | void | refund
      *
      * @return string '' | not_preauthorized | already_captured | not_captured | voided | unknown_state
+     * @param string $transStat
+     * @param string $chargeTypeCd
      */
-    public static function actionBlockReason(string $action, string $transStat, string $chargeTypeCd): string
+    public static function actionBlockReason($action, $transStat, $chargeTypeCd)
     {
         $transStat = strtoupper(trim($transStat));
         $chargeTypeCd = strtoupper(trim($chargeTypeCd));

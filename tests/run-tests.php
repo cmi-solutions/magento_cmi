@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Unit tests of the module's Magento-independent rules.
  *
@@ -9,7 +7,8 @@ declare(strict_types=1);
  * They load the module's own classes (not copies), so a change to a rule fails here.
  */
 
-spl_autoload_register(static function (string $class): void {
+spl_autoload_register(static function ($class) {
+    $class = (string) $class;
     $prefix = 'CMI\\Payment\\';
     if (strpos($class, $prefix) === 0) {
         $file = __DIR__ . '/../' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
@@ -29,8 +28,15 @@ use CMI\Payment\Model\Protocol\CmiProtocol;
 $passed = 0;
 $failures = [];
 
-function check(string $label, bool $condition): void
+/**
+ * @return void
+ * @param string $label
+ * @param bool $condition
+ */
+function check($label, $condition)
 {
+    $label = (string) $label;
+    $condition = (bool) $condition;
     global $passed, $failures;
     if ($condition) {
         ++$passed;
@@ -39,8 +45,13 @@ function check(string $label, bool $condition): void
     }
 }
 
-function same(string $label, $expected, $actual): void
+/**
+ * @return void
+ * @param string $label
+ */
+function same($label, $expected, $actual)
 {
+    $label = (string) $label;
     global $passed, $failures;
     if ($expected === $actual) {
         ++$passed;

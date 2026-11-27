@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -37,7 +35,10 @@ class ConfigProvider implements ConfigProviderInterface
         $this->url = $url;
     }
 
-    public function getConfig(): array
+    /**
+     * @return mixed[]
+     */
+    public function getConfig()
     {
         $storeId = (int) $this->storeManager->getStore()->getId();
 

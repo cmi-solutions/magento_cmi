@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -23,20 +21,39 @@ class ActionResult
     /** @var array<string, mixed> CMI's answer to the operation, when one was sent */
     public $answer;
 
-    public function __construct(bool $success, string $message, string $code = '', array $answer = [])
+    /**
+     * @param bool $success
+     * @param string $message
+     * @param string $code
+     */
+    public function __construct($success, $message, $code = '', array $answer = [])
     {
+        $success = (bool) $success;
+        $message = (string) $message;
+        $code = (string) $code;
         $this->success = $success;
         $this->message = $message;
         $this->code = $code;
         $this->answer = $answer;
     }
 
-    public static function ok(string $message, string $code = '', array $answer = []): self
+    /**
+     * @param string $message
+     * @param string $code
+     * @param mixed[] $answer
+     * @return $this
+     */
+    public static function ok($message, $code = '', array $answer = [])
     {
         return new self(true, $message, $code, $answer);
     }
 
-    public static function error(string $message, string $code = ''): self
+    /**
+     * @param string $message
+     * @param string $code
+     * @return $this
+     */
+    public static function error($message, $code = '')
     {
         return new self(false, $message, $code);
     }

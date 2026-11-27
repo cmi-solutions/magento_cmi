@@ -1,5 +1,6 @@
-# Syntax check on every PHP version the module supports (Magento 2.4.0 to 2.4.9), unit tests,
-# translations and Magento's coding standard.
+# Syntax check on every PHP version the module supports (Magento 2.0.0 to 2.2.x: PHP 5.6 to 7.2),
+# unit tests, translations and Magento's coding standard. The test bench's mock of CMI
+# (tests/e2e/mock) only runs on the bench's PHP 8.5 image.
 name: CI
 
 on:
@@ -14,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        php: ['7.1', '7.2', '7.3', '7.4']
+        php: ['5.6', '7.0', '7.1', '7.2']
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -23,7 +24,7 @@ jobs:
           extensions: curl, simplexml, mbstring, intl
           coverage: none
       - name: Syntax
-        run: find . -name '*.php' -o -name '*.phtml' | grep -v '^./vendor/' | xargs -n1 php -l > /dev/null
+        run: find . -name '*.php' -o -name '*.phtml' | grep -v '^./vendor/' | grep -v '^./tests/e2e/mock/' | xargs -n1 php -l > /dev/null
       - name: Unit tests
         run: php tests/run-tests.php
       - name: Translations
@@ -46,4 +47,6 @@ jobs:
           composer init --no-interaction --name=cmi/coding-standard
           composer config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
           composer require --no-interaction --no-progress magento/magento-coding-standard
-          vendor/bin/phpcs --standard=Magento2 --severity=10 --extensions=php,phtml --ignore=*/tests/*,*/tools/* ../module
+          # Magento 2.0 to 2.2 have no declarative schema or data patches: Setup/InstallSchema.php and
+          # Setup/InstallData.php are how modules install there.
+          vendor/bin/phpcs --standard=Magento2 --severity=10 --extensions=php,phtml --ignore=*/tests/*,*/tools/* --exclude=Magento2.Legacy.InstallUpgrade ../module

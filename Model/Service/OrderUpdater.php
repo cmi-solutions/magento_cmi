@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -67,7 +65,11 @@ class OrderUpdater
         $this->log = $log;
     }
 
-    public function orderOf(Transaction $transaction): ?Order
+    /**
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return \Magento\Sales\Model\Order|null
+     */
+    public function orderOf(Transaction $transaction)
     {
         if ($transaction->getOrderId() <= 0) {
             return null;
@@ -82,38 +84,62 @@ class OrderUpdater
         }
     }
 
-    /** Whether the order still waits for its payment on CMI. */
-    public function isAwaiting(Order $order): bool
+    /**
+     * Whether the order still waits for its payment on CMI.
+     *
+     * @param \Magento\Sales\Model\Order $order
+     * @return bool
+     */
+    public function isAwaiting(Order $order)
     {
         return $order->getState() === Order::STATE_PENDING_PAYMENT;
     }
 
-    public function isPaid(Order $order): bool
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @return bool
+     */
+    public function isPaid(Order $order)
     {
         return (float) $order->getBaseTotalPaid() > 0.0001;
     }
 
-    public function isClosed(Order $order): bool
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @return bool
+     */
+    public function isClosed(Order $order)
     {
         return in_array($order->getState(), [Order::STATE_CANCELED, Order::STATE_CLOSED], true);
     }
 
-    /** The payment was declined: the order keeps waiting (the customer may pay again). */
-    public function markDeclined(Order $order, string $message): void
+    /**
+     * The payment was declined: the order keeps waiting (the customer may pay again).
+     *
+     * @param \Magento\Sales\Model\Order $order
+     * @param string $message
+     * @return void
+     */
+    public function markDeclined(Order $order, $message)
     {
         if (!$this->isAwaiting($order)) {
             return;
         }
         $order->setStatus(Settings::STATUS_DECLINED);
-        $order->addCommentToStatusHistory($message, Settings::STATUS_DECLINED);
+        $order->addStatusHistoryComment($message, Settings::STATUS_DECLINED);
         $this->orderRepository->save($order);
     }
 
     /**
      * The payment is pre-authorized on CMI: an open authorization, captured later with
      * Invoice > Capture Online (Complete Kit) or in the CMI back office.
+     * @param \Magento\Sales\Model\Order $order
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param mixed[] $answer
+     * @param string $message
+     * @return void
      */
-    public function markPreauthorized(Order $order, Transaction $transaction, array $answer, string $message): void
+    public function markPreauthorized(Order $order, Transaction $transaction, array $answer, $message)
     {
         if ($this->isPaid($order) || $this->isClosed($order)) {
             return;
@@ -127,7 +153,7 @@ class OrderUpdater
             $payment->registerAuthorizationNotification((float) $order->getBaseGrandTotal());
         }
         $order->setState(Order::STATE_PROCESSING)->setStatus(Settings::STATUS_PREAUTHORIZED);
-        $order->addCommentToStatusHistory($this->withTestNotice($message, $transaction), Settings::STATUS_PREAUTHORIZED);
+        $order->addStatusHistoryComment($this->withTestNotice($message, $transaction), Settings::STATUS_PREAUTHORIZED);
         $this->orderRepository->save($order);
         $this->sendOrderEmail($order);
     }
@@ -135,8 +161,13 @@ class OrderUpdater
     /**
      * The payment is captured on CMI: the order is invoiced and paid, with the status chosen
      * in the settings.
+     * @param \Magento\Sales\Model\Order $order
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param mixed[] $answer
+     * @param string $message
+     * @return void
      */
-    public function markCaptured(Order $order, Transaction $transaction, array $answer, string $message): void
+    public function markCaptured(Order $order, Transaction $transaction, array $answer, $message)
     {
         if ($this->isPaid($order) || $this->isClosed($order)) {
             return;
@@ -148,7 +179,7 @@ class OrderUpdater
         if ($authorization && !$authorization->getIsClosed() && $order->canInvoice()) {
             // Pre-authorized in Magento, captured on CMI (back office): Magento's own capture,
             // which closes the authorization, without sending anything to CMI.
-            $invoice = $this->sync->offline($answer, function () use ($order): Invoice {
+            $invoice = $this->sync->offline($answer, function () use ($order) {
                 $invoice = $this->invoiceService->prepareInvoice($order);
                 $invoice->setRequestedCaptureCase(Invoice::CAPTURE_ONLINE);
                 $invoice->register();
@@ -165,7 +196,7 @@ class OrderUpdater
         }
         $status = $this->settings->capturedStatus((int) $order->getStoreId());
         $order->setState(Order::STATE_PROCESSING)->setStatus($status);
-        $order->addCommentToStatusHistory($this->withTestNotice($message, $transaction), $status);
+        $order->addStatusHistoryComment($this->withTestNotice($message, $transaction), $status);
 
         $save = $this->dbTransactionFactory->create();
         if ($invoice instanceof Invoice) {
@@ -183,38 +214,58 @@ class OrderUpdater
         }
     }
 
-    /** Cancel an order (stock returned) without sending anything to CMI. */
-    public function cancel(Order $order, string $message): bool
+    /**
+     * Cancel an order (stock returned) without sending anything to CMI.
+     *
+     * @param \Magento\Sales\Model\Order $order
+     * @param string $message
+     * @return bool
+     */
+    public function cancel(Order $order, $message)
     {
         if (!$order->canCancel()) {
             return false;
         }
-        $this->sync->offline([], static function () use ($order): void {
+        $this->sync->offline([], static function () use ($order) {
             $order->cancel();
         });
-        $order->addCommentToStatusHistory($message);
+        $order->addStatusHistoryComment($message);
         $this->orderRepository->save($order);
 
         return true;
     }
 
-    /** Put an order on hold (it cannot be shipped or invoiced until released), with a comment. */
-    public function hold(Order $order, string $message): void
+    /**
+     * Put an order on hold (it cannot be shipped or invoiced until released), with a comment.
+     *
+     * @param \Magento\Sales\Model\Order $order
+     * @param string $message
+     * @return void
+     */
+    public function hold(Order $order, $message)
     {
         if ($order->canHold()) {
             $order->hold();
         }
-        $order->addCommentToStatusHistory($message);
+        $order->addStatusHistoryComment($message);
         $this->orderRepository->save($order);
     }
 
-    public function addComment(Order $order, string $message): void
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @param string $message
+     * @return void
+     */
+    public function addComment(Order $order, $message)
     {
-        $order->addCommentToStatusHistory($message);
+        $order->addStatusHistoryComment($message);
         $this->orderRepository->save($order);
     }
 
-    private function sendOrderEmail(Order $order): void
+    /**
+     * @return void
+     */
+    private function sendOrderEmail(Order $order)
     {
         if ($order->getEmailSent()) {
             return;
@@ -228,9 +279,15 @@ class OrderUpdater
         }
     }
 
-    /** Payments made on CMI's test platform say so on the order: no real money was taken. */
-    private function withTestNotice(string $message, Transaction $transaction): string
+    /**
+     * Payments made on CMI's test platform say so on the order: no real money was taken.
+     *
+     * @param string $message
+     * @return string
+     */
+    private function withTestNotice($message, Transaction $transaction)
     {
+        $message = (string) $message;
         if ($transaction->text('environment') !== Settings::ENV_TEST) {
             return $message;
         }
@@ -238,16 +295,26 @@ class OrderUpdater
         return $message . ' ' . __('TEST: paid on CMI\'s test platform, no real payment was made. Do not ship this order.');
     }
 
-    /** Magento transaction ID: CMI's TransId, unique per order. */
-    private function transactionId(Transaction $transaction, array $answer, string $type): string
+    /**
+     * Magento transaction ID: CMI's TransId, unique per order.
+     *
+     * @param string $type
+     * @return string
+     */
+    private function transactionId(Transaction $transaction, array $answer, $type)
     {
-        $transId = trim((string) ($answer['TransId'] ?? ''));
+        $type = (string) $type;
+        $transId = trim((string) (isset($answer['TransId']) ? $answer['TransId'] : ''));
 
         return ($transId !== '' ? $transId : $transaction->getOid()) . '-' . $type;
     }
 
-    /** CMI's answer as shown on Magento's transaction page (no secrets, card masked). */
-    private function rawDetails(array $answer): array
+    /**
+     * CMI's answer as shown on Magento's transaction page (no secrets, card masked).
+     *
+     * @return mixed[]
+     */
+    private function rawDetails(array $answer)
     {
         $details = [];
         foreach (['oid', 'ReturnOid', 'Response', 'ProcReturnCode', 'ErrMsg', 'TransId', 'HostRefNum', 'AuthCode', 'mdStatus', 'MaskedPan', 'EXTRA_CARDBRAND', 'amount', 'currency', 'TRANS_STAT', 'CHARGE_TYPE_CD'] as $field) {

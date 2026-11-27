@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -21,36 +19,42 @@ namespace CMI\Payment\Model\Payment;
 class PaymentState
 {
     /** Sent to CMI, no answer yet. */
-    public const INITIATED = 'initiated';
+    const INITIATED = 'initiated';
     /** Declined by the bank, or the customer gave up after a decline. */
-    public const FAILED = 'failed';
+    const FAILED = 'failed';
     /** The customer clicked Cancel on CMI's payment page. */
-    public const CLIENT_CANCELLED = 'client_cancelled';
+    const CLIENT_CANCELLED = 'client_cancelled';
     /** Pre-authorization voided (by the merchant or in the CMI back office). */
-    public const VOIDED = 'voided';
+    const VOIDED = 'voided';
     /** Pre-authorized, waiting for the merchant to confirm (capture) it. */
-    public const PRE_CONFIRMATION_REQUIRED = 'pre_confirmation_required';
+    const PRE_CONFIRMATION_REQUIRED = 'pre_confirmation_required';
     /** Captured (possibly partially refunded since). */
-    public const CONFIRMED = 'confirmed';
+    const CONFIRMED = 'confirmed';
     /** Fully refunded. */
-    public const REFUNDED = 'refunded';
+    const REFUNDED = 'refunded';
 
-    public const ALL = [
+    const ALL = [
         self::INITIATED, self::FAILED, self::CLIENT_CANCELLED, self::VOIDED,
         self::PRE_CONFIRMATION_REQUIRED, self::CONFIRMED, self::REFUNDED,
     ];
 
     /** Past this age, the merchant is advised to inform the customer before capturing. */
-    public const PREAUTH_WARNING_DAYS = 5;
+    const PREAUTH_WARNING_DAYS = 5;
 
     /** Seconds before checking that CMI captured a payment the callback was answered ACTION=POSTAUTH. */
-    public const CAPTURE_CHECK_DELAY = 300;
+    const CAPTURE_CHECK_DELAY = 300;
 
     /** Seconds between automatic status checks of an order left awaiting payment (15 min, then 1 h, then 6 h). */
-    public const PENDING_CHECK_DELAYS = [900, 3600, 21600];
+    const PENDING_CHECK_DELAYS = [900, 3600, 21600];
 
-    /** State after an approved or declined CMI callback, in a given confirmation mode. */
-    public static function fromCallback(string $procReturnCode, string $confirmationMode): string
+    /**
+     * State after an approved or declined CMI callback, in a given confirmation mode.
+     *
+     * @param string $procReturnCode
+     * @param string $confirmationMode
+     * @return string
+     */
+    public static function fromCallback($procReturnCode, $confirmationMode)
     {
         if ($procReturnCode !== '00') {
             return self::FAILED;
@@ -59,25 +63,44 @@ class PaymentState
         return $confirmationMode === 'manual' ? self::PRE_CONFIRMATION_REQUIRED : self::CONFIRMED;
     }
 
-    /** Only a pre-authorization can be confirmed or voided. */
-    public static function canConfirm(string $state): bool
+    /**
+     * Only a pre-authorization can be confirmed or voided.
+     *
+     * @param string $state
+     * @return bool
+     */
+    public static function canConfirm($state)
     {
         return $state === self::PRE_CONFIRMATION_REQUIRED;
     }
 
-    /** Only a captured payment can be refunded (also after a partial refund). */
-    public static function canRefund(string $state): bool
+    /**
+     * Only a captured payment can be refunded (also after a partial refund).
+     *
+     * @param string $state
+     * @return bool
+     */
+    public static function canRefund($state)
     {
         return $state === self::CONFIRMED;
     }
 
-    /** Whether the order still waits for its payment (and may be paid again by the customer). */
-    public static function isAwaitingPayment(string $state): bool
+    /**
+     * Whether the order still waits for its payment (and may be paid again by the customer).
+     *
+     * @param string $state
+     * @return bool
+     */
+    public static function isAwaitingPayment($state)
     {
         return in_array($state, ['', self::INITIATED, self::FAILED], true);
     }
 
-    public static function isTerminal(string $state): bool
+    /**
+     * @param string $state
+     * @return bool
+     */
+    public static function isTerminal($state)
     {
         return in_array($state, [self::FAILED, self::CLIENT_CANCELLED, self::VOIDED, self::REFUNDED, self::CONFIRMED], true);
     }
@@ -88,8 +111,11 @@ class PaymentState
      * Callbacks can arrive late or twice (for example the failUrl post of an earlier declined
      * attempt). A decline never overwrites an authorized, paid or closed payment, and an
      * approval never reopens a voided or refunded one.
+     * @param string $currentState
+     * @param bool $approved
+     * @return bool
      */
-    public static function acceptsCallback(string $currentState, bool $approved): bool
+    public static function acceptsCallback($currentState, $approved)
     {
         if ($approved) {
             return !in_array($currentState, [self::VOIDED, self::REFUNDED], true);
@@ -102,8 +128,10 @@ class PaymentState
      * Full days since the pre-authorization when it is older than the warning age, else 0.
      *
      * @param int $preauthAt Unix time of the pre-authorization (0 when unknown)
+     * @param int $now
+     * @return int
      */
-    public static function preauthWarningDays(int $preauthAt, int $now): int
+    public static function preauthWarningDays($preauthAt, $now)
     {
         if ($preauthAt <= 0 || $now - $preauthAt <= self::PREAUTH_WARNING_DAYS * 86400) {
             return 0;
@@ -112,10 +140,17 @@ class PaymentState
         return (int) floor(($now - $preauthAt) / 86400);
     }
 
-    /** Delay before the next automatic check, or null once every check has been made. */
-    public static function pendingCheckDelay(int $checksDone): ?int
+    /**
+     * Delay before the next automatic check, or null once every check has been made.
+     *
+     * @param int $checksDone
+     * @return int|null
+     */
+    public static function pendingCheckDelay($checksDone)
     {
-        return self::PENDING_CHECK_DELAYS[$checksDone] ?? null;
+        $delays = self::PENDING_CHECK_DELAYS; // isset() only takes variables before PHP 7.0
+
+        return isset($delays[$checksDone]) ? $delays[$checksDone] : null;
     }
 
     /**
@@ -128,8 +163,9 @@ class PaymentState
      * @param string $transStat CMI's TRANS_STAT
      * @param bool $lastCheck whether no check follows this one
      * @param string $procCode CMI's ProcReturnCode ('' when not reported)
+     * @return bool
      */
-    public static function pendingCheckApplies(string $transStat, bool $lastCheck = false, string $procCode = ''): bool
+    public static function pendingCheckApplies($transStat, $lastCheck = false, $procCode = '')
     {
         $transStat = strtoupper(trim($transStat));
         if (in_array($transStat, ['A', 'C', 'S', 'V'], true)) {
@@ -144,8 +180,10 @@ class PaymentState
      * Whether the customer's Cancel link may cancel the order, given the result of a CMI status
      * check ('' when no check was possible). Only when CMI shows no live payment of this order:
      * a pre-authorization, a capture or a transaction in progress is never undone by this link.
+     * @param string $checkResult
+     * @return bool
      */
-    public static function customerCancelAllowed(string $checkResult): bool
+    public static function customerCancelAllowed($checkResult)
     {
         return in_array($checkResult, ['', 'NOT_FOUND', 'DECLINED', 'FOREIGN', 'VOIDED'], true);
     }
@@ -153,8 +191,10 @@ class PaymentState
     /**
      * Whether an ORDERSTATUS TRANS_STAT proves the payment was captured.
      * Response=Approved / ProcReturnCode=00 alone only means the status query worked.
+     * @param string $transStat
+     * @return bool
      */
-    public static function isCapturedTransStat(string $transStat): bool
+    public static function isCapturedTransStat($transStat)
     {
         return in_array(strtoupper(trim($transStat)), ['C', 'S'], true);
     }

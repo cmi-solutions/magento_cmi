@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -27,17 +25,32 @@ class Log
         $this->logger = $logger;
     }
 
-    public function info(string $message, array $context = []): void
+    /**
+     * @param string $message
+     * @param mixed[] $context
+     * @return void
+     */
+    public function info($message, array $context = [])
     {
         $this->logger->info($message, $context);
     }
 
-    public function warning(string $message, array $context = []): void
+    /**
+     * @param string $message
+     * @param mixed[] $context
+     * @return void
+     */
+    public function warning($message, array $context = [])
     {
         $this->logger->warning($message, $context);
     }
 
-    public function error(string $message, array $context = []): void
+    /**
+     * @param string $message
+     * @param mixed[] $context
+     * @return void
+     */
+    public function error($message, array $context = [])
     {
         $this->logger->error($message, $context);
     }

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -17,20 +15,17 @@ use CMI\Payment\Model\Service\CallbackHandler;
 use CMI\Payment\Model\Service\ResultLinks;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
-use Magento\Framework\App\Action\HttpPostActionInterface;
-use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\Http;
-use Magento\Framework\App\Request\InvalidRequestException;
-use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\Exception\NotFoundException;
 
 /**
  * Callback address of version 1.x (cmiecom/index/notify), for payments started before the
  * update. Version 1.x also sent customers' browsers here ("Redirection automatique"): those
  * posts only show the result, as the return of version 2 does.
  */
-class Notify extends Action implements HttpPostActionInterface, CsrfAwareActionInterface
+class Notify extends Action
 {
     /** @var Http */
     private $request;
@@ -49,7 +44,6 @@ class Notify extends Action implements HttpPostActionInterface, CsrfAwareActionI
         CallbackHandler $handler,
         RawPage $rawPage,
         ResultLinks $links,
-        ResultFactory $resultFactory,
         Log $log
     ) {
         parent::__construct($context);
@@ -57,19 +51,28 @@ class Notify extends Action implements HttpPostActionInterface, CsrfAwareActionI
         $this->handler = $handler;
         $this->rawPage = $rawPage;
         $this->links = $links;
-        $this->resultFactory = $resultFactory;
         $this->log = $log;
     }
 
-    public function execute(): ResultInterface
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
     {
+        // Magento 2.0 to 2.2 do not restrict actions to an HTTP method.
+        if (!$this->getRequest()->isPost()) {
+            throw new NotFoundException(__('Page not found.'));
+        }
         $fields = (array) $this->request->getPostValue();
-        $isServer = in_array(strtolower((string) ($fields['CallbackResponse'] ?? '')), ['1', 'true'], true);
+        $isServer = in_array(strtolower((string) (isset($fields['CallbackResponse']) ? $fields['CallbackResponse'] : '')), ['1', 'true'], true);
         try {
             $result = $this->handler->handle($fields, $isServer);
         } catch (\Throwable $e) {
             $this->log->error('CMI callback (1.x address) failed: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
 
+            return $this->rawPage->text('ERROR', 500);
+        } catch (\Exception $e) {
+            $this->log->error('CMI callback (1.x address) failed: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
             return $this->rawPage->text('ERROR', 500);
         }
         if ($isServer) {
@@ -79,18 +82,8 @@ class Notify extends Action implements HttpPostActionInterface, CsrfAwareActionI
         if (!$result['valid'] || !$result['order']) {
             return $redirect->setPath('');
         }
-        $outcome = (string) ($fields['ProcReturnCode'] ?? '') === '00' ? 'approved' : 'declined';
+        $outcome = (string) (isset($fields['ProcReturnCode']) ? $fields['ProcReturnCode'] : '') === '00' ? 'approved' : 'declined';
 
         return $redirect->setUrl($this->links->resultUrl($result['order'], $outcome));
-    }
-
-    public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException
-    {
-        return null;
-    }
-
-    public function validateForCsrf(RequestInterface $request): ?bool
-    {
-        return true;
     }
 }

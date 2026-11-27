@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Admin permissions: CMI actions and Magento's Void with an admin role that may only view
  * orders, and Void with a role that may also cancel them. Creates temporary test users, turns
@@ -19,25 +17,50 @@ use Magento\Sales\Model\Order;
 
 $base = rtrim((string) get(\Magento\Framework\App\Config\ScopeConfigInterface::class)->getValue('web/unsecure/base_url'), '/');
 $host = parse_url($base, PHP_URL_HOST) . ':' . parse_url($base, PHP_URL_PORT);
-$jar = '';
+// The session's cookies, kept here: PHP 5.6's libcurl drops cookies for "localhost" when the
+// request goes to 127.0.0.1 with a Host header.
+$jar = [];
 
-function admin(string $method, string $path, array $fields = []): array
+/**
+ * @param string $method
+ * @param string $path
+ * @return mixed[]
+ */
+function admin($method, $path, array $fields = [])
 {
+    $method = (string) $method;
+    $path = (string) $path;
     global $jar, $host;
     $h = curl_init('http://127.0.0.1' . $path);
-    curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar,
-        CURLOPT_HTTPHEADER => ['Host: ' . $host], CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 120]);
+    $cookies = [];
+    foreach ($jar as $name => $value) {
+        $cookies[] = $name . '=' . $value;
+    }
+    curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true,
+        CURLOPT_HTTPHEADER => array_merge(['Host: ' . $host], $cookies ? ['Cookie: ' . implode('; ', $cookies)] : []),
+        CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 120]);
     if ($method === 'POST') {
         curl_setopt($h, CURLOPT_POSTFIELDS, http_build_query($fields));
     }
     $raw = (string) curl_exec($h);
     $size = (int) curl_getinfo($h, CURLINFO_HEADER_SIZE);
     preg_match('/^Location:\s*(\S+)/mi', substr($raw, 0, $size), $location);
+    preg_match_all('/^Set-Cookie:\s*([^=;\s]+)=([^;\r\n]*)/mi', substr($raw, 0, $size), $set, PREG_SET_ORDER);
+    foreach ($set as $cookie) {
+        if ($cookie[2] === 'deleted' || $cookie[2] === '') {
+            unset($jar[$cookie[1]]);
+        } else {
+            $jar[$cookie[1]] = $cookie[2];
+        }
+    }
 
-    return ['status' => (int) curl_getinfo($h, CURLINFO_HTTP_CODE), 'body' => substr($raw, $size), 'location' => $location[1] ?? ''];
+    return ['status' => (int) curl_getinfo($h, CURLINFO_HTTP_CODE), 'body' => substr($raw, $size), 'location' => isset($location[1]) ? $location[1] : ''];
 }
 
-function formKey(): string
+/**
+ * @return string
+ */
+function formKey()
 {
     $page = admin('GET', '/admin/');
     if ($page['location'] !== '') {
@@ -47,31 +70,42 @@ function formKey(): string
     return preg_match('/name="form_key"[^>]*value="([^"]+)"/', $page['body'], $m) || preg_match("/FORM_KEY\\s*=\\s*'([^']+)'/", $page['body'], $m) ? $m[1] : '';
 }
 
-function denied(array $response): bool
+/**
+ * @return bool
+ */
+function denied(array $response)
 {
-    return stripos($response['body'], 'Sorry, you need permissions') !== false;
+    // Magento 2.0: HTTP 403 "Access denied"; later versions: "Sorry, you need permissions...".
+    return $response['status'] === 403 || stripos($response['body'], 'Sorry, you need permissions') !== false;
 }
 
-/** A temporary admin user with these permissions, logged in (new cookie jar). */
-function loginAs(array $resources): array
+/**
+ * A temporary admin user with these permissions, logged in (new session).
+ *
+ * @return mixed[]
+ */
+function loginAs(array $resources)
 {
     global $jar;
     $role = make(\Magento\Authorization\Model\Role::class);
-    $role->setRoleName('CMI bench ' . bin2hex(random_bytes(3)))->setRoleType(RoleGroup::ROLE_TYPE)
+    $role->setRoleName('CMI bench ' . bin2hex(openssl_random_pseudo_bytes(3)))->setRoleType(RoleGroup::ROLE_TYPE)
         ->setUserType(UserContextInterface::USER_TYPE_ADMIN)->setParentId(0)->save();
     make(\Magento\Authorization\Model\Rules::class)->setRoleId($role->getId())->setResources($resources)->saveRel();
-    $password = 'Bench-' . bin2hex(random_bytes(6)) . '9';
-    $name = 'cmi_bench_' . bin2hex(random_bytes(3));
+    $password = 'Bench-' . bin2hex(openssl_random_pseudo_bytes(6)) . '9';
+    $name = 'cmi_bench_' . bin2hex(openssl_random_pseudo_bytes(3));
     $user = make(\Magento\User\Model\User::class);
-    $user->setData(['username' => $name, 'firstname' => 'Bench', 'lastname' => 'User', 'email' => $name . '@example.test', 'password' => $password, 'is_active' => 1]);
+    $user->setData(['username' => $name, 'firstname' => 'Bench', 'lastname' => 'User', 'email' => $name . '@example.com', 'password' => $password, 'is_active' => 1]);
     $user->setRoleId($role->getId())->save();
-    $jar = (string) tempnam(sys_get_temp_dir(), 'cmi');
+    $jar = [];
     admin('POST', '/admin/', ['form_key' => formKey(), 'login' => ['username' => $name, 'password' => $password]]);
 
     return [$user, $role, formKey()];
 }
 
-function preauthorized(): Order
+/**
+ * @return \Magento\Sales\Model\Order
+ */
+function preauthorized()
 {
     setting('confirmation_mode', 'manual');
     $order = placeOrder();
@@ -89,24 +123,24 @@ $created = [];
 try {
     $order = preauthorized();
     $id = (int) $order->getId();
-    [$user, $role, $key] = loginAs($view);
+    list($user, $role, $key) = loginAs($view);
     $created[] = [$user, $role];
     check('view-only role: Check CMI denied', denied(admin('POST', "/admin/cmi/transaction/check/order_id/$id/", ['form_key' => $key])));
     check('view-only role: Void at CMI denied', denied(admin('POST', "/admin/cmi/transaction/voidPreauth/order_id/$id/", ['form_key' => $key])));
     check('view-only role: credit memo denied', denied(admin('GET', "/admin/sales/order_creditmemo/new/order_id/$id/")));
     admin('POST', "/admin/sales/order/voidPayment/order_id/$id/", ['form_key' => $key]);
     $t = transaction(order($id));
-    check('view-only role: Magento\'s Void does not void on CMI', $t->getPaymentState() === \CMI\Payment\Model\Payment\PaymentState::PRE_CONFIRMATION_REQUIRED && (paymentOp($t->getOid())['stat'] ?? '') === 'A', $t->getPaymentState());
+    check('view-only role: Magento\'s Void does not void on CMI', $t->getPaymentState() === \CMI\Payment\Model\Payment\PaymentState::PRE_CONFIRMATION_REQUIRED && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'A', $t->getPaymentState());
 
-    [$user, $role, $key] = loginAs(array_merge($view, ['Magento_Sales::cancel']));
+    list($user, $role, $key) = loginAs(array_merge($view, ['Magento_Sales::cancel']));
     $created[] = [$user, $role];
     admin('POST', "/admin/sales/order/voidPayment/order_id/$id/", ['form_key' => $key]);
     $t = transaction(order($id));
-    check('role allowed to cancel: Void voids on CMI', (paymentOp($t->getOid())['stat'] ?? '') === 'V', $t->getPaymentState());
+    check('role allowed to cancel: Void voids on CMI', (at(paymentOp($t->getOid()), 'stat') ?: '') === 'V', $t->getPaymentState());
 } finally {
     $writer->save('admin/security/use_form_key', '1');
     get(\Magento\Framework\App\Cache\TypeListInterface::class)->cleanType('config');
-    foreach ($created as [$user, $role]) {
+    foreach ($created as list($user, $role)) {
         $user->delete();
         $role->delete();
     }

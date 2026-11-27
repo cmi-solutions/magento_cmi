@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Test bench scenarios: real Magento orders, real HTTP calls to the module's controllers, the
  * mock CMI for the payment page, callbacks and API. Run inside a shop container, as www-data:
@@ -35,8 +33,17 @@ const STORE_KEY = 'TEST_store_key_2026';
 
 $results = ['passed' => 0, 'failed' => []];
 
-function check(string $label, bool $condition, string $detail = ''): void
+/**
+ * @return void
+ * @param string $label
+ * @param bool $condition
+ * @param string $detail
+ */
+function check($label, $condition, $detail = '')
 {
+    $label = (string) $label;
+    $condition = (bool) $condition;
+    $detail = (string) $detail;
     global $results;
     if ($condition) {
         ++$results['passed'];
@@ -47,17 +54,28 @@ function check(string $label, bool $condition, string $detail = ''): void
     }
 }
 
-function baseUrl(): string
+/**
+ * @return string
+ */
+function baseUrl()
 {
     return rtrim((string) get(\Magento\Framework\App\Config\ScopeConfigInterface::class)->getValue('web/unsecure/base_url'), '/');
 }
 
-/** HTTP to the shop itself (Apache on port 80 in this container, under the shop's public host). */
-function shop(string $method, string $url, array $fields = []): array
+/**
+ * HTTP to the shop itself (Apache on port 80 in this container, under the shop's public host).
+ *
+ * @param string $method
+ * @param string $url
+ * @return mixed[]
+ */
+function shop($method, $url, array $fields = [])
 {
+    $method = (string) $method;
+    $url = (string) $url;
     $parts = parse_url($url);
     $host = $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
-    $target = 'http://127.0.0.1' . ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
+    $target = 'http://127.0.0.1' . (isset($parts['path']) ? $parts['path'] : '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
     $curl = curl_init($target);
     curl_setopt_array($curl, [
         CURLOPT_CUSTOMREQUEST => $method,
@@ -74,11 +92,18 @@ function shop(string $method, string $url, array $fields = []): array
     $headerSize = (int) curl_getinfo($curl, CURLINFO_HEADER_SIZE);
     preg_match('/^Location:\s*(.+)$/mi', substr($raw, 0, $headerSize), $location);
 
-    return ['status' => $status, 'body' => trim(substr($raw, $headerSize)), 'location' => trim($location[1] ?? '')];
+    return ['status' => $status, 'body' => trim(substr($raw, $headerSize)), 'location' => trim(isset($location[1]) ? $location[1] : '')];
 }
 
-function mock(string $path, $body = null, bool $json = true): array
+/**
+ * @param string $path
+ * @param bool $json
+ * @return mixed[]
+ */
+function mock($path, $body = null, $json = true)
 {
+    $path = (string) $path;
+    $json = (bool) $json;
     $curl = curl_init(MOCK . $path);
     curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 180]);
     if ($body !== null) {
@@ -92,8 +117,12 @@ function mock(string $path, $body = null, bool $json = true): array
     return ['status' => $status, 'body' => $response, 'json' => is_array($decoded) ? $decoded : null];
 }
 
-/** Forget the orders Magento's repository cached in this process: other requests change them. */
-function fresh(): void
+/**
+ * Forget the orders Magento's repository cached in this process: other requests change them.
+ *
+ * @return void
+ */
+function fresh()
 {
     $repository = get(\Magento\Sales\Model\OrderRepository::class);
     $reflection = new ReflectionProperty($repository, 'registry');
@@ -103,8 +132,13 @@ function fresh(): void
     $reflection->setValue($repository, []);
 }
 
-function order(int $id): Order
+/**
+ * @param int $id
+ * @return \Magento\Sales\Model\Order
+ */
+function order($id)
 {
+    $id = (int) $id;
     fresh();
     $order = make(Order::class);
     $order->load($id);
@@ -112,21 +146,37 @@ function order(int $id): Order
     return $order;
 }
 
-function transaction(Order $order): ?Transaction
+/**
+ * @return \CMI\Payment\Model\Transaction|null
+ */
+function transaction(Order $order)
 {
     return get(TransactionRepository::class)->findByOrderId((int) $order->getId());
 }
 
-function setting(string $field, string $value): void
+/**
+ * @return void
+ * @param string $field
+ * @param string $value
+ */
+function setting($field, $value)
 {
+    $field = (string) $field;
+    $value = (string) $value;
     get(WriterInterface::class)->save('payment/cmiecom/' . $field, $value);
     get(ReinitableConfigInterface::class)->reinit();
     get(\Magento\Framework\App\Cache\TypeListInterface::class)->cleanType('config');
 }
 
-/** Display currency of the storefront, as its currency switcher sets it (dropping the stores' cached currency). */
-function displayCurrency(string $code): void
+/**
+ * Display currency of the storefront, as its currency switcher sets it (dropping the stores' cached currency).
+ *
+ * @return void
+ * @param string $code
+ */
+function displayCurrency($code)
 {
+    $code = (string) $code;
     get(HttpContext::class)->setValue(HttpContext::CONTEXT_CURRENCY, $code, 'MAD');
     $stores = array_values(get(StoreManagerInterface::class)->getStores(true));
     $stores[] = get(StoreRepositoryInterface::class)->getById(1);
@@ -136,8 +186,12 @@ function displayCurrency(string $code): void
     }
 }
 
-/** Place a guest order paid with CMI (150 MAD + 20 MAD shipping), as the storefront checkout does. */
-function placeOrder(array $options = []): Order
+/**
+ * Place a guest order paid with CMI (150 MAD + 20 MAD shipping), as the storefront checkout does.
+ *
+ * @return \Magento\Sales\Model\Order
+ */
+function placeOrder(array $options = [])
 {
     $options += ['currency' => 'MAD', 'firstname' => 'Said', 'lastname' => 'El Idrissi', 'qty' => 1];
     $stores = get(StoreManagerInterface::class);
@@ -151,7 +205,7 @@ function placeOrder(array $options = []): Order
         $address = static function () use ($options) {
             $address = make(\Magento\Quote\Api\Data\AddressInterface::class);
             $address->setFirstname($options['firstname'])->setLastname($options['lastname'])->setStreet(['15 rue Ibn Battouta', 'Etage 2'])
-                ->setCity('Casablanca')->setCountryId('MA')->setPostcode('20000')->setTelephone('+212 600-000-000')->setEmail('said@example.test');
+                ->setCity('Casablanca')->setCountryId('MA')->setPostcode('20000')->setTelephone('+212 600-000-000')->setEmail('said@example.com');
 
             return $address;
         };
@@ -161,7 +215,7 @@ function placeOrder(array $options = []): Order
         $payment = make(\Magento\Quote\Api\Data\PaymentInterface::class);
         $payment->setMethod(Settings::METHOD_CODE);
         $orderId = get(\Magento\Checkout\Api\GuestPaymentInformationManagementInterface::class)
-            ->savePaymentInformationAndPlaceOrder($maskedId, 'said@example.test', $payment, $address());
+            ->savePaymentInformationAndPlaceOrder($maskedId, 'said@example.com', $payment, $address());
     } finally {
         displayCurrency('MAD');
     }
@@ -173,9 +227,13 @@ function placeOrder(array $options = []): Order
  * Send the order to the mock CMI as the customer's browser would, and answer its payment page.
  *
  * @return array{fields: array, request: array, callback: string, page: array}
+ * @param string $outcome
+ * @param bool $loseCallback
  */
-function pay(Order $order, string $outcome, bool $loseCallback = false): array
+function pay(Order $order, $outcome, $loseCallback = false)
 {
+    $outcome = (string) $outcome;
+    $loseCallback = (bool) $loseCallback;
     $transaction = transaction($order);
     $request = get(PaymentRequest::class)->formFields($transaction, $order);
     $page = mock('/fim/est3Dgate', $request, false);
@@ -187,11 +245,15 @@ function pay(Order $order, string $outcome, bool $loseCallback = false): array
         $fields[html_entity_decode($input[1], ENT_QUOTES)] = html_entity_decode($input[2], ENT_QUOTES);
     }
 
-    return ['fields' => $fields, 'request' => $request, 'callback' => trim(html_entity_decode($callback[1] ?? '', ENT_QUOTES)), 'page' => $page];
+    return ['fields' => $fields, 'request' => $request, 'callback' => trim(html_entity_decode(isset($callback[1]) ? $callback[1] : '', ENT_QUOTES)), 'page' => $page];
 }
 
-/** The customer's browser posts CMI's result back to the shop, then opens the result page. */
-function returnToShop(array $fields): array
+/**
+ * The customer's browser posts CMI's result back to the shop, then opens the result page.
+ *
+ * @return mixed[]
+ */
+function returnToShop(array $fields)
 {
     $post = shop('POST', baseUrl() . '/cmi/payment/return', $fields);
     $page = $post['location'] !== '' ? shop('GET', $post['location']) : ['status' => 0, 'body' => '', 'location' => ''];
@@ -199,20 +261,34 @@ function returnToShop(array $fields): array
     return ['post' => $post, 'page' => $page];
 }
 
-/** Post fields to the CMI callback as CMI's server. */
-function callback(array $fields): array
+/**
+ * Post fields to the CMI callback as CMI's server.
+ *
+ * @return mixed[]
+ */
+function callback(array $fields)
 {
     return shop('POST', baseUrl() . '/cmi/payment/callback', $fields);
 }
 
-function mockState(string $oid): array
+/**
+ * @param string $oid
+ * @return mixed[]
+ */
+function mockState($oid)
 {
-    return mock('/mock/state?oid=' . rawurlencode($oid))['json'] ?? [];
+    $oid = (string) $oid;
+    return at(mock('/mock/state?oid=' . rawurlencode($oid)), 'json') ?: [];
 }
 
-function paymentOp(string $oid): array
+/**
+ * @param string $oid
+ * @return mixed[]
+ */
+function paymentOp($oid)
 {
-    foreach (array_reverse(mockState($oid)['ops'] ?? []) as $op) {
+    $oid = (string) $oid;
+    foreach (array_reverse(at(mockState($oid), 'ops') ?: []) as $op) {
         if ($op['type'] === 'S') {
             return $op;
         }
@@ -224,9 +300,14 @@ function paymentOp(string $oid): array
 /**
  * Online credit memo: an amount alone ($adjustment, no item), or every item and the shipping
  * less a fee ($adjustment = 0).
+ * @return void
+ * @param float $adjustment
+ * @param float $fee
  */
-function refundOnline(Order $order, float $adjustment = 0.0, float $fee = 0.0): void
+function refundOnline(Order $order, $adjustment = 0.0, $fee = 0.0)
 {
+    $adjustment = (double) $adjustment;
+    $fee = (double) $fee;
     $order = order((int) $order->getId());
     $invoice = $order->getInvoiceCollection()->getFirstItem();
     $invoice->setOrder($order);
@@ -243,8 +324,12 @@ function refundOnline(Order $order, float $adjustment = 0.0, float $fee = 0.0): 
     get(CreditmemoManagementInterface::class)->refund($creditmemo, false);
 }
 
-/** Invoice with Capture Online, as the admin's New Invoice page saves it (its errors shown as they are). */
-function captureOnline(Order $order): void
+/**
+ * Invoice with Capture Online, as the admin's New Invoice page saves it (its errors shown as they are).
+ *
+ * @return void
+ */
+function captureOnline(Order $order)
 {
     $order = order((int) $order->getId());
     if (!$order->canInvoice()) {
@@ -257,26 +342,37 @@ function captureOnline(Order $order): void
     get(\Magento\Framework\DB\TransactionFactory::class)->create()->addObject($invoice)->addObject($invoice->getOrder())->save();
 }
 
-function cancelOrder(Order $order): void
+/**
+ * @return void
+ */
+function cancelOrder(Order $order)
 {
     fresh();
     get(OrderManagementInterface::class)->cancel((int) $order->getId());
 }
 
-function checkCmi(Order $order): \CMI\Payment\Model\Service\ActionResult
+/**
+ * @return \CMI\Payment\Model\Service\ActionResult
+ */
+function checkCmi(Order $order)
 {
     fresh();
 
     return get(TransactionManager::class)->check(transaction($order));
 }
 
-function attempt(callable $operation): string
+/**
+ * @return string
+ */
+function attempt(callable $operation)
 {
     try {
         $operation();
 
         return '';
     } catch (\Throwable $e) {
+        return $e->getMessage() !== '' ? $e->getMessage() : get_class($e);
+    } catch (\Exception $e) {
         return $e->getMessage() !== '' ? $e->getMessage() : get_class($e);
     }
 }
@@ -285,7 +381,7 @@ function attempt(callable $operation): string
 
 $scenarios = [];
 
-$scenarios['automatic'] = static function (): void {
+$scenarios['automatic'] = static function () {
     setting('confirmation_mode', 'automatic');
     $order = placeOrder();
     $t = transaction($order);
@@ -334,12 +430,12 @@ $scenarios['automatic'] = static function (): void {
     $wrongKey = shop('GET', preg_replace('/key=[0-9a-f]+/', 'key=0000', $back['post']['location']));
     check('result page refused with a wrong key', $wrongKey['status'] === 302 && strpos($wrongKey['body'], 'cmi-payment-result') === false);
 
-    $error = attempt(static function () use ($order): void {
+    $error = attempt(static function () use ($order) {
         refundOnline($order, 50.0);
     });
     $t = transaction(order((int) $order->getId()));
     check('partial refund (50 MAD) made on CMI', $error === '' && abs($t->number('refunded') - 50.0) < 0.001 && $t->getPaymentState() === PaymentState::CONFIRMED, $error);
-    $error = attempt(static function () use ($order): void {
+    $error = attempt(static function () use ($order) {
         refundOnline($order, 0.0, 50.0);
     });
     $order = order((int) $order->getId());
@@ -347,13 +443,13 @@ $scenarios['automatic'] = static function (): void {
     check('refund of the rest: fully refunded', $error === '' && abs($t->number('refunded') - 170.0) < 0.001 && $t->getPaymentState() === PaymentState::REFUNDED, $error . ' refunded ' . $t->number('refunded'));
     check('order closed after full refund', $order->getState() === Order::STATE_CLOSED, $order->getState());
     $credits = 0;
-    foreach (mockState($t->getOid())['ops'] ?? [] as $op) {
+    foreach (at(mockState($t->getOid()), 'ops') ?: [] as $op) {
         $credits += $op['type'] === 'C' ? (int) $op['amount'] : 0;
     }
     check('CMI refunded 170.00 MAD in total', $credits === 17000, (string) $credits);
 };
 
-$scenarios['manual'] = static function (): void {
+$scenarios['manual'] = static function () {
     setting('confirmation_mode', 'manual');
     $order = placeOrder();
     $paid = pay($order, 'approve');
@@ -363,16 +459,16 @@ $scenarios['manual'] = static function (): void {
     check('pre-authorized: status to confirm, not paid', $order->getStatus() === Settings::STATUS_PREAUTHORIZED && (float) $order->getTotalPaid() === 0.0 && $t->getPaymentState() === PaymentState::PRE_CONFIRMATION_REQUIRED, $order->getStatus());
     $auth = $order->getPayment()->getAuthorizationTransaction();
     check('open authorization in Magento', $auth && !$auth->getIsClosed());
-    check('mock: pre-authorization only', (paymentOp($t->getOid())['stat'] ?? '') === 'A');
+    check('mock: pre-authorization only', (at(paymentOp($t->getOid()), 'stat') ?: '') === 'A');
 
-    $error = attempt(static function () use ($order): void {
+    $error = attempt(static function () use ($order) {
         captureOnline($order);
     });
     $order = order((int) $order->getId());
     $t = transaction($order);
-    check('Invoice > Capture Online confirms on CMI', $error === '' && $t->getPaymentState() === PaymentState::CONFIRMED && (paymentOp($t->getOid())['stat'] ?? '') === 'C', $error);
+    check('Invoice > Capture Online confirms on CMI', $error === '' && $t->getPaymentState() === PaymentState::CONFIRMED && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'C', $error);
     check('order paid with the status after capture', abs((float) $order->getTotalPaid() - 170.0) < 0.001 && $order->getStatus() === 'processing', $order->getStatus());
-    $error = attempt(static function () use ($order): void {
+    $error = attempt(static function () use ($order) {
         captureOnline($order);
     });
     check('second capture refused by Magento', $error !== '');
@@ -380,17 +476,17 @@ $scenarios['manual'] = static function (): void {
     // Cancel of a pre-authorized order voids it on CMI.
     $other = placeOrder();
     pay($other, 'approve');
-    $error = attempt(static function () use ($other): void {
+    $error = attempt(static function () use ($other) {
         cancelOrder($other);
     });
     $other = order((int) $other->getId());
     $t = transaction($other);
-    check('Cancel voids the pre-authorization on CMI', $error === '' && $other->getState() === Order::STATE_CANCELED && $t->getPaymentState() === PaymentState::VOIDED && (paymentOp($t->getOid())['stat'] ?? '') === 'V', $error . ' ' . $other->getState());
+    check('Cancel voids the pre-authorization on CMI', $error === '' && $other->getState() === Order::STATE_CANCELED && $t->getPaymentState() === PaymentState::VOIDED && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'V', $error . ' ' . $other->getState());
 
     setting('confirmation_mode', 'automatic');
 };
 
-$scenarios['decline'] = static function (): void {
+$scenarios['decline'] = static function () {
     setting('confirmation_mode', 'automatic');
     $order = placeOrder();
     $declined = pay($order, 'decline');
@@ -401,7 +497,7 @@ $scenarios['decline'] = static function (): void {
     $back = returnToShop($declined['fields']);
     check('result page offers Pay again', strpos($back['page']['body'], 'id="cmi-pay-again"') !== false, (string) $back['page']['status']);
     preg_match('/id="cmi-pay-again" href="([^"]+)"/', $back['page']['body'], $retry);
-    $retryPage = shop('GET', html_entity_decode($retry[1] ?? '', ENT_QUOTES));
+    $retryPage = shop('GET', html_entity_decode(isset($retry[1]) ? $retry[1] : '', ENT_QUOTES));
     $retryBody = html_entity_decode($retryPage['body'], ENT_QUOTES | ENT_HTML5);
     check('Pay again opens the signed form to CMI', $retryPage['status'] === 200 && strpos($retryBody, 'id="cmi-payment-form"') !== false && strpos($retryBody, 'localhost:8090/fim/est3Dgate') !== false, $retryPage['status'] . ' ' . substr(strip_tags($retryBody), 0, 300));
     check('the new attempt restarted the checks', transaction(order((int) $order->getId()))->getPaymentState() === PaymentState::INITIATED);
@@ -412,7 +508,7 @@ $scenarios['decline'] = static function (): void {
     check('late decline ignored', $late['body'] === 'APPROVED' && $order->getState() === Order::STATE_PROCESSING && transaction($order)->getPaymentState() === PaymentState::CONFIRMED, $late['body']);
 };
 
-$scenarios['browser-first'] = static function (): void {
+$scenarios['browser-first'] = static function () {
     setting('confirmation_mode', 'automatic');
     $order = placeOrder();
     $paid = pay($order, 'approve', true);
@@ -424,7 +520,7 @@ $scenarios['browser-first'] = static function (): void {
     check('the late callback captures', $late['body'] === 'ACTION=POSTAUTH' && $order->getState() === Order::STATE_PROCESSING, $late['body']);
 };
 
-$scenarios['cancel'] = static function (): void {
+$scenarios['cancel'] = static function () {
     $order = placeOrder();
     $links = get(ResultLinks::class);
     $wrong = shop('GET', preg_replace('/key=[0-9a-f]+/', 'key=bad', $links->cancelUrl($order)));
@@ -439,7 +535,7 @@ $scenarios['cancel'] = static function (): void {
     check('Cancel after payment does not cancel', order((int) $paidOrder->getId())->getState() === Order::STATE_PROCESSING);
 };
 
-$scenarios['foreign'] = static function (): void {
+$scenarios['foreign'] = static function () {
     setting('confirmation_mode', 'manual');
     $order = placeOrder();
     $t = transaction($order);
@@ -450,7 +546,7 @@ $scenarios['foreign'] = static function (): void {
     setting('confirmation_mode', 'automatic');
 };
 
-$scenarios['pending'] = static function (): void {
+$scenarios['pending'] = static function () {
     setting('confirmation_mode', 'automatic');
     // Lost callback: the customer paid, CMI never reached the shop.
     $order = placeOrder();
@@ -484,20 +580,20 @@ $scenarios['pending'] = static function (): void {
     check('first check without payment: next one planned', order((int) $waiting->getId())->getState() === Order::STATE_PENDING_PAYMENT && $t->integer('pending_checks') === 1 && $t->integer('next_check_at') > time() + 3000);
 };
 
-$scenarios['back-office'] = static function (): void {
+$scenarios['back-office'] = static function () {
     setting('confirmation_mode', 'automatic');
     $order = placeOrder();
     pay($order, 'approve');
     $t = transaction(order((int) $order->getId()));
     mock('/mock/back-office', ['oid' => $t->getOid(), 'action' => 'refund', 'amount' => 3000]);
-    $error = attempt(static function () use ($order): void {
+    $error = attempt(static function () use ($order) {
         refundOnline($order, 20.0);
     });
     check('refund blocked until the back-office refund is recorded', stripos($error, 'Check CMI') !== false, $error);
     $result = checkCmi($order);
     $t = transaction(order((int) $order->getId()));
     check('Check CMI records the 30 MAD back-office refund', $result->code === 'PARTIALLY_REFUNDED' && abs($t->number('refunded') - 30.0) < 0.001, $result->code . ' ' . $t->number('refunded'));
-    $error = attempt(static function () use ($order): void {
+    $error = attempt(static function () use ($order) {
         refundOnline($order, 20.0);
     });
     $t = transaction(order((int) $order->getId()));
@@ -516,29 +612,29 @@ $scenarios['back-office'] = static function (): void {
     setting('confirmation_mode', 'automatic');
 };
 
-$scenarios['currency'] = static function (): void {
+$scenarios['currency'] = static function () {
     setting('confirmation_mode', 'automatic');
     $order = placeOrder(['currency' => 'EUR']);
     $t = transaction($order);
     check('EUR order charged in MAD from the base amount', $order->getOrderCurrencyCode() === 'EUR' && abs($t->number('amount_charged') - 170.0) < 0.001 && $t->text('order_currency') === 'EUR', $order->getOrderCurrencyCode() . ' ' . $t->number('amount_charged'));
     $paid = pay($order, 'approve');
-    check('form: MAD amount and the EUR amount shown', $paid['request']['currency'] === '504' && $paid['request']['amount'] === '170.00' && ($paid['request']['symbolCur'] ?? '') === 'EUR' && ($paid['request']['amountCur'] ?? '') === number_format((float) $order->getGrandTotal(), 2, '.', ''), json_encode([$paid['request']['amount'], $paid['request']['amountCur'] ?? '']));
+    check('form: MAD amount and the EUR amount shown', $paid['request']['currency'] === '504' && $paid['request']['amount'] === '170.00' && (isset($paid['request']['symbolCur']) ? $paid['request']['symbolCur'] : '') === 'EUR' && (isset($paid['request']['amountCur']) ? $paid['request']['amountCur'] : '') === number_format((float) $order->getGrandTotal(), 2, '.', ''), json_encode([$paid['request']['amount'], isset($paid['request']['amountCur']) ? $paid['request']['amountCur'] : '']));
     check('EUR order paid', $paid['callback'] === '200 ACTION=POSTAUTH', $paid['callback']);
-    $error = attempt(static function () use ($order): void {
+    $error = attempt(static function () use ($order) {
         refundOnline($order, 54.0);
     });
     $t = transaction(order((int) $order->getId()));
     check('credit memo of 54 MAD (base) refunds 54 MAD', $error === '' && abs($t->number('refunded') - 54.0) < 0.001, $error . ' ' . $t->number('refunded'));
 };
 
-$scenarios['names'] = static function (): void {
-    $error = attempt(static function (): void {
+$scenarios['names'] = static function () {
+    $error = attempt(static function () {
         placeOrder(['firstname' => 'محمد', 'lastname' => 'العلوي']);
     });
     check('a name in Arabic letters only is refused at checkout', stripos($error, 'Latin') !== false, $error);
 };
 
-$scenarios['availability'] = static function (): void {
+$scenarios['availability'] = static function () {
     $method = get(\Magento\Payment\Helper\Data::class)->getMethodInstance(Settings::METHOD_CODE);
     $quote = make(Quote::class);
     $quote->setStoreId(1)->setQuoteCurrencyCode('MAD')->setBaseCurrencyCode('MAD')->setGrandTotal(100)->setBaseGrandTotal(100);
@@ -548,7 +644,7 @@ $scenarios['availability'] = static function (): void {
     setting('active', '1');
 };
 
-$scenarios['standard-kit'] = static function (): void {
+$scenarios['standard-kit'] = static function () {
     setting('kit', 'standard');
     try {
         setting('confirmation_mode', 'automatic');
@@ -557,49 +653,49 @@ $scenarios['standard-kit'] = static function (): void {
         $paid = pay($order, 'approve');
         $order = order((int) $order->getId());
         check('Standard Kit: the callback captures', $paid['callback'] === '200 ACTION=POSTAUTH' && $order->getState() === Order::STATE_PROCESSING, $paid['callback']);
-        $error = attempt(static function () use ($order): void {
+        $error = attempt(static function () use ($order) {
             refundOnline($order, 10.0);
         });
         check('Standard Kit: online refund refused with guidance', stripos($error, 'Refund Offline') !== false, $error);
-        check('Standard Kit: nothing sent to CMI', !array_filter(mockState(transaction($order)->getOid())['ops'] ?? [], static function (array $op): bool {
+        check('Standard Kit: nothing sent to CMI', !array_filter(at(mockState(transaction($order)->getOid()), 'ops') ?: [], static function (array $op) {
             return $op['type'] === 'C';
         }));
 
         setting('confirmation_mode', 'manual');
         $preauth = placeOrder();
         pay($preauth, 'approve');
-        $error = attempt(static function () use ($preauth): void {
+        $error = attempt(static function () use ($preauth) {
             captureOnline($preauth);
         });
         check('Standard Kit: Capture Online refused with guidance', stripos($error, 'Capture Offline') !== false, $error);
-        $error = attempt(static function () use ($preauth): void {
+        $error = attempt(static function () use ($preauth) {
             cancelOrder($preauth);
         });
         $preauth = order((int) $preauth->getId());
-        check('Standard Kit: Cancel cancels in Magento only', $error === '' && $preauth->getState() === Order::STATE_CANCELED && (paymentOp(transaction($preauth)->getOid())['stat'] ?? '') === 'A', $error);
+        check('Standard Kit: Cancel cancels in Magento only', $error === '' && $preauth->getState() === Order::STATE_CANCELED && (at(paymentOp(transaction($preauth)->getOid()), 'stat') ?: '') === 'A', $error);
     } finally {
         setting('kit', 'complete');
         setting('confirmation_mode', 'automatic');
     }
 };
 
-$scenarios['void'] = static function (): void {
+$scenarios['void'] = static function () {
     setting('confirmation_mode', 'manual');
     try {
         $order = placeOrder();
         pay($order, 'approve');
         $order = order((int) $order->getId());
         // What the order page's Void button does.
-        $error = attempt(static function () use ($order): void {
+        $error = attempt(static function () use ($order) {
             $order->getPayment()->void(new \Magento\Framework\DataObject());
             get(\Magento\Sales\Api\OrderRepositoryInterface::class)->save($order);
         });
         $order = order((int) $order->getId());
         $t = transaction($order);
         $auth = $order->getPayment()->getAuthorizationTransaction();
-        check('Void voids the pre-authorization on CMI', $error === '' && $t->getPaymentState() === PaymentState::VOIDED && (paymentOp($t->getOid())['stat'] ?? '') === 'V', $error);
+        check('Void voids the pre-authorization on CMI', $error === '' && $t->getPaymentState() === PaymentState::VOIDED && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'V', $error);
         check('Magento\'s authorization closed by Void', !$auth || (bool) $auth->getIsClosed());
-        check('the order can then be cancelled', attempt(static function () use ($order): void {
+        check('the order can then be cancelled', attempt(static function () use ($order) {
             cancelOrder($order);
         }) === '' && order((int) $order->getId())->getState() === Order::STATE_CANCELED);
     } finally {
@@ -607,7 +703,7 @@ $scenarios['void'] = static function (): void {
     }
 };
 
-$scenarios['late-approval'] = static function (): void {
+$scenarios['late-approval'] = static function () {
     setting('confirmation_mode', 'automatic');
     $order = placeOrder();
     $request = get(PaymentRequest::class)->formFields(transaction($order), $order);
@@ -618,13 +714,13 @@ $scenarios['late-approval'] = static function (): void {
     preg_match('/id="callback">Callback answer: <b>([^<]*)</', $result['body'], $callback);
     $order = order((int) $order->getId());
     $t = transaction($order);
-    check('approval after cancellation not captured', trim($callback[1] ?? '') === '200 APPROVED' && (paymentOp($t->getOid())['stat'] ?? '') === 'A', $callback[1] ?? '');
+    check('approval after cancellation not captured', trim(isset($callback[1]) ? $callback[1] : '') === '200 APPROVED' && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'A', isset($callback[1]) ? $callback[1] : '');
     check('order stays cancelled, payment to void', $order->getState() === Order::STATE_CANCELED && $t->getPaymentState() === PaymentState::PRE_CONFIRMATION_REQUIRED);
     $void = get(TransactionManager::class)->void($t);
-    check('Void at CMI voids it', $void->success && (paymentOp($t->getOid())['stat'] ?? '') === 'V', $void->message);
+    check('Void at CMI voids it', $void->success && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'V', $void->message);
 };
 
-$scenarios['pay-again-account'] = static function (): void {
+$scenarios['pay-again-account'] = static function () {
     $registry = get(\Magento\Framework\Registry::class);
     $block = make(\CMI\Payment\Block\PayAgain::class);
     $declined = placeOrder();
@@ -640,17 +736,17 @@ $scenarios['pay-again-account'] = static function (): void {
     $registry->unregister('current_order');
 };
 
-$scenarios['replay'] = static function (): void {
+$scenarios['replay'] = static function () {
     setting('confirmation_mode', 'automatic');
     // CMI's callback did not reach the shop; the customer posts their own signed result to it.
     $order = placeOrder();
     $browser = pay($order, 'approve', true)['fields'];
     $first = callback($browser);
     $t = transaction(order((int) $order->getId()));
-    check('customer\'s copy first: recorded, capture check planned', $first['body'] === 'ACTION=POSTAUTH' && $t->getPaymentState() === PaymentState::CONFIRMED && (paymentOp($t->getOid())['stat'] ?? '') === 'A', $first['body']);
+    check('customer\'s copy first: recorded, capture check planned', $first['body'] === 'ACTION=POSTAUTH' && $t->getPaymentState() === PaymentState::CONFIRMED && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'A', $first['body']);
     // CMI's own callback afterwards is answered ACTION=POSTAUTH too, so CMI captures.
-    $cmi = mock('/mock/callback?oid=' . rawurlencode($t->getOid()))['json'] ?? [];
-    check('CMI\'s own callback afterwards: ACTION=POSTAUTH, CMI captures', ($cmi['body'] ?? '') === 'ACTION=POSTAUTH' && (paymentOp($t->getOid())['stat'] ?? '') === 'C', json_encode($cmi));
+    $cmi = at(mock('/mock/callback?oid=' . rawurlencode($t->getOid())), 'json') ?: [];
+    check('CMI\'s own callback afterwards: ACTION=POSTAUTH, CMI captures', (isset($cmi['body']) ? $cmi['body'] : '') === 'ACTION=POSTAUTH' && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'C', json_encode($cmi));
     check('still one invoice', order((int) $order->getId())->getInvoiceCollection()->count() === 1);
 
     // CMI never receives ACTION=POSTAUTH: the capture check captures through the API.
@@ -661,7 +757,7 @@ $scenarios['replay'] = static function (): void {
     get(TransactionRepository::class)->save($t);
     get(PendingChecker::class)->check(transaction($lost));
     $t = transaction(order((int) $lost->getId()));
-    check('capture check: only pre-authorized on CMI, captured through the API', (paymentOp($t->getOid())['stat'] ?? '') === 'C' && $t->text('trans_stat') === 'C' && $t->integer('next_check_at') === 0, ($t->text('trans_stat') ?: '-') . ' ' . (paymentOp($t->getOid())['stat'] ?? '-'));
+    check('capture check: only pre-authorized on CMI, captured through the API', (at(paymentOp($t->getOid()), 'stat') ?: '') === 'C' && $t->text('trans_stat') === 'C' && $t->integer('next_check_at') === 0, ($t->text('trans_stat') ?: '-') . ' ' . (at(paymentOp($t->getOid()), 'stat') ?: '-'));
 
     // Voided on CMI meanwhile: the invoiced order is put on hold.
     $voided = placeOrder();
@@ -675,7 +771,7 @@ $scenarios['replay'] = static function (): void {
     check('capture check: not captured on CMI, order put on hold', $voided->getState() === Order::STATE_HOLDED && transaction($voided)->integer('next_check_at') === 0, $voided->getState());
 };
 
-$scenarios['encoded-oid'] = static function (): void {
+$scenarios['encoded-oid'] = static function () {
     $order = placeOrder();
     $fields = pay($order, 'approve', true)['fields'];
     $oid = (string) $fields['oid'];
@@ -689,13 +785,13 @@ $scenarios['encoded-oid'] = static function (): void {
     check('OrderId that is not well-formed once decoded: refused', callback($fields)['status'] === 400);
 };
 
-$scenarios['test-mode'] = static function (): void {
+$scenarios['test-mode'] = static function () {
     // The bench runs on the test platform (environment = test).
     $config = make(\CMI\Payment\Model\Ui\ConfigProvider::class)->getConfig()['payment'][Settings::METHOD_CODE];
     check('checkout: test mode shown to the customer', $config['testMode'] === true);
     $order = placeOrder();
     pay($order, 'approve');
-    $comments = implode(' ', array_map(static function ($item): string {
+    $comments = implode(' ', array_map(static function ($item) {
         return (string) $item->getComment();
     }, order((int) $order->getId())->getStatusHistories()));
     check('order paid in test mode says it is not a real payment', strpos($comments, 'TEST') !== false, $comments);
@@ -710,12 +806,13 @@ $scenarios['test-mode'] = static function (): void {
     }
 };
 
-$scenarios['settings-hosts'] = static function (): void {
-    $save = static function (string $url): string {
+$scenarios['settings-hosts'] = static function () {
+    $save = static function ($url) {
+        $url = (string) $url;
         $field = make(\CMI\Payment\Model\Config\Backend\HttpsUrl::class);
         $field->setPath('payment/cmiecom/api_url')->setValue($url);
 
-        return attempt(static function () use ($field): void {
+        return attempt(static function () use ($field) {
             $field->beforeSave();
         });
     };
@@ -742,6 +839,8 @@ foreach ($wanted as $name) {
     try {
         $scenarios[$name]();
     } catch (\Throwable $e) {
+        check("$name ran to the end", false, get_class($e) . ': ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+    } catch (\Exception $e) {
         check("$name ran to the end", false, get_class($e) . ': ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
     }
 }

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -56,9 +54,13 @@ class TransactionManager
     }
 
     // ── Operations sent to CMI ───────────────────────────────────────────────
-
-    /** Capture a pre-authorization (PostAuth). */
-    public function confirm(Transaction $transaction): ActionResult
+    /**
+     * Capture a pre-authorization (PostAuth).
+     *
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return \CMI\Payment\Model\Service\ActionResult
+     */
+    public function confirm(Transaction $transaction)
     {
         if ($transaction->getPaymentState() === PaymentState::CONFIRMED) {
             return ActionResult::ok($this->t('This payment is already confirmed.'), 'already_confirmed', $transaction->getLastResponse());
@@ -67,7 +69,7 @@ class TransactionManager
             return ActionResult::error($this->t('Only a pre-authorized CMI payment can be confirmed.'), 'not_preauthorized');
         }
 
-        return $this->locked($transaction, function () use ($transaction): ActionResult {
+        return $this->locked($transaction, function () use ($transaction) {
             if (!PaymentState::canConfirm($transaction->getPaymentState())) {
                 return ActionResult::error($this->t('Only a pre-authorized CMI payment can be confirmed.'), 'not_preauthorized');
             }
@@ -79,20 +81,25 @@ class TransactionManager
             if ($answer instanceof ActionResult) {
                 return $answer;
             }
-            if (($answer['Response'] ?? '') !== 'Approved') {
+            if ((isset($answer['Response']) ? $answer['Response'] : '') !== 'Approved') {
                 return $this->rejected($transaction, $answer, $this->t('CMI refused to confirm the payment.'));
             }
             $transaction->addOwnIds($answer);
             $this->setPaymentState($transaction, PaymentState::CONFIRMED, $answer);
-            $message = $this->t('Pre-authorization confirmed and captured on CMI (TransId: %1).', $this->na($answer['TransId'] ?? ''));
+            $message = $this->t('Pre-authorization confirmed and captured on CMI (TransId: %1).', $this->na(isset($answer['TransId']) ? $answer['TransId'] : ''));
             $this->repository->log($transaction, Repo::LOG_INFO, $message);
 
             return ActionResult::ok($message, '', $answer);
         });
     }
 
-    /** Cancel a pre-authorization (Void). */
-    public function void(Transaction $transaction): ActionResult
+    /**
+     * Cancel a pre-authorization (Void).
+     *
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return \CMI\Payment\Model\Service\ActionResult
+     */
+    public function void(Transaction $transaction)
     {
         if (in_array($transaction->getPaymentState(), [PaymentState::VOIDED, PaymentState::CLIENT_CANCELLED], true)) {
             return ActionResult::ok($this->t('This payment is already cancelled.'), 'already_cancelled');
@@ -101,7 +108,7 @@ class TransactionManager
             return ActionResult::error($this->t('Only a pre-authorized CMI payment can be voided. A captured payment must be refunded.'), 'not_preauthorized');
         }
 
-        return $this->locked($transaction, function () use ($transaction): ActionResult {
+        return $this->locked($transaction, function () use ($transaction) {
             if (!PaymentState::canConfirm($transaction->getPaymentState())) {
                 return ActionResult::error($this->t('Only a pre-authorized CMI payment can be voided. A captured payment must be refunded.'), 'not_preauthorized');
             }
@@ -113,12 +120,12 @@ class TransactionManager
             if ($answer instanceof ActionResult) {
                 return $answer;
             }
-            if (($answer['Response'] ?? '') !== 'Approved') {
+            if ((isset($answer['Response']) ? $answer['Response'] : '') !== 'Approved') {
                 return $this->rejected($transaction, $answer, $this->t('CMI refused to void the payment.'));
             }
             $transaction->addOwnIds($answer);
             $this->setPaymentState($transaction, PaymentState::VOIDED, $answer);
-            $message = $this->t('Pre-authorization voided on CMI (TransId: %1).', $this->na($answer['TransId'] ?? ''));
+            $message = $this->t('Pre-authorization voided on CMI (TransId: %1).', $this->na(isset($answer['TransId']) ? $answer['TransId'] : ''));
             $this->repository->log($transaction, Repo::LOG_INFO, $message);
 
             return ActionResult::ok($message, '', $answer);
@@ -129,8 +136,11 @@ class TransactionManager
      * Refund a captured payment (Credit), fully or partly.
      *
      * @param float|null $baseAmount amount in the base currency (a credit memo); null: the whole remaining balance
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param string $reason
+     * @return \CMI\Payment\Model\Service\ActionResult
      */
-    public function refund(Transaction $transaction, ?float $baseAmount, string $reason = ''): ActionResult
+    public function refund(Transaction $transaction, $baseAmount, $reason = '')
     {
         if (!PaymentState::canRefund($transaction->getPaymentState())) {
             return ActionResult::error($this->t('Only a captured CMI payment can be refunded. A pre-authorization must be voided.'), 'not_captured');
@@ -139,13 +149,13 @@ class TransactionManager
             return ActionResult::error($this->t('The amount charged by CMI was not recorded for this older order, so the refund cannot be calculated. Refund it in the CMI back office, then use Refund Offline.'), 'amount_unknown');
         }
 
-        return $this->locked($transaction, function () use ($transaction, $baseAmount, $reason): ActionResult {
+        return $this->locked($transaction, function () use ($transaction, $baseAmount, $reason) {
             if (!PaymentState::canRefund($transaction->getPaymentState())) {
                 return ActionResult::error($this->t('Only a captured CMI payment can be refunded. A pre-authorization must be voided.'), 'not_captured');
             }
             $balance = $transaction->balance();
             $remainingBase = $transaction->remainingBase();
-            $refundBase = $baseAmount ?? $remainingBase;
+            $refundBase = isset($baseAmount) ? $baseAmount : $remainingBase;
             if ($refundBase <= 0) {
                 return ActionResult::error($this->t('Invalid refund amount.'), 'invalid_amount');
             }
@@ -167,7 +177,7 @@ class TransactionManager
             if ($answer instanceof ActionResult) {
                 return $answer;
             }
-            if (($answer['Response'] ?? '') !== 'Approved') {
+            if ((isset($answer['Response']) ? $answer['Response'] : '') !== 'Approved') {
                 return $this->rejected($transaction, $answer, $this->t('CMI refused the refund.'));
             }
             $transaction->addOwnIds($answer);
@@ -176,7 +186,7 @@ class TransactionManager
             $after = $transaction->balance();
             $full = $split['full'] || $after['remaining'] <= 0.001;
             $this->setPaymentState($transaction, $full ? PaymentState::REFUNDED : PaymentState::CONFIRMED, $answer);
-            $message = $this->t('Refund of %1 %2%3 made on CMI (TransId: %4). Refunded in total: %5 of %6 %2.', CmiProtocol::formatAmount($split['charged']), $transaction->text('currency_iso'), $transaction->text('base_currency') !== $transaction->text('currency_iso') ? sprintf(' (%s %s)', CmiProtocol::formatAmount($split['base']), $transaction->text('base_currency')) : '', $this->na($answer['TransId'] ?? ''), CmiProtocol::formatAmount($after['refunded']), CmiProtocol::formatAmount($after['total']));
+            $message = $this->t('Refund of %1 %2%3 made on CMI (TransId: %4). Refunded in total: %5 of %6 %2.', CmiProtocol::formatAmount($split['charged']), $transaction->text('currency_iso'), $transaction->text('base_currency') !== $transaction->text('currency_iso') ? sprintf(' (%s %s)', CmiProtocol::formatAmount($split['base']), $transaction->text('base_currency')) : '', $this->na(isset($answer['TransId']) ? $answer['TransId'] : ''), CmiProtocol::formatAmount($after['refunded']), CmiProtocol::formatAmount($after['total']));
             if ($reason !== '') {
                 $message .= ' ' . $this->t('Reason: %1', $reason);
             }
@@ -186,10 +196,15 @@ class TransactionManager
         });
     }
 
-    /** Check CMI: read the payment's state at CMI and bring the order in line. */
-    public function check(Transaction $transaction): ActionResult
+    /**
+     * Check CMI: read the payment's state at CMI and bring the order in line.
+     *
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return \CMI\Payment\Model\Service\ActionResult
+     */
+    public function check(Transaction $transaction)
     {
-        return $this->locked($transaction, function () use ($transaction): ActionResult {
+        return $this->locked($transaction, function () use ($transaction) {
             $result = $this->sync($transaction);
 
             return new ActionResult($result['status'] !== 'ERROR', $result['message'], $result['status']);
@@ -199,8 +214,11 @@ class TransactionManager
     /**
      * Days since the pre-authorization, according to CMI, when the merchant should inform the
      * customer before confirming (0 otherwise). Advisory only.
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param bool $askCmi
+     * @return int
      */
-    public function preauthWarningDays(Transaction $transaction, bool $askCmi = true): int
+    public function preauthWarningDays(Transaction $transaction, $askCmi = true)
     {
         $preauthAt = $transaction->integer('preauth_at');
         if ($askCmi && $this->settings->isApiEnabled($transaction->getStoreId())) {
@@ -225,8 +243,10 @@ class TransactionManager
      * payment still only pre-authorized is captured through the API. The caller holds the lock.
      *
      * @return string captured | captured_now | retry | not_captured
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param bool $lastCheck
      */
-    public function verifyCapture(Transaction $transaction, bool $lastCheck): string
+    public function verifyCapture(Transaction $transaction, $lastCheck)
     {
         try {
             $status = $this->api->request('ORDERSTATUS', $transaction);
@@ -249,11 +269,11 @@ class TransactionManager
         }
         if ($transStat === 'A') {
             $answer = $this->call('PostAuth', $transaction);
-            if (is_array($answer) && ($answer['Response'] ?? '') === 'Approved') {
+            if (is_array($answer) && (isset($answer['Response']) ? $answer['Response'] : '') === 'Approved') {
                 $transaction->addOwnIds($answer);
                 $transaction->setData('trans_stat', 'C');
                 $this->repository->save($transaction);
-                $this->repository->log($transaction, Repo::LOG_WARNING, $this->t('Capture check: CMI had only pre-authorized the payment (the answer ACTION=POSTAUTH had not reached CMI). It was captured through the CMI API (TransId: %1).', $this->na((string) ($answer['TransId'] ?? ''))));
+                $this->repository->log($transaction, Repo::LOG_WARNING, $this->t('Capture check: CMI had only pre-authorized the payment (the answer ACTION=POSTAUTH had not reached CMI). It was captured through the CMI API (TransId: %1).', $this->na((string) (isset($answer['TransId']) ? $answer['TransId'] : ''))));
 
                 return 'captured_now';
             }
@@ -270,14 +290,17 @@ class TransactionManager
         return 'not_captured';
     }
 
-    /** @throws ApiException */
-    public function queryStatus(Transaction $transaction): array
+    /**
+     * @throws ApiException
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return mixed[]
+     */
+    public function queryStatus(Transaction $transaction)
     {
         return $this->api->request('ORDERSTATUS', $transaction);
     }
 
     // ── Bringing the order in line with CMI ──────────────────────────────────
-
     /**
      * Bring the order in line with CMI's state of the payment (the caller holds the lock).
      *
@@ -286,14 +309,15 @@ class TransactionManager
      * @return array{status: string, message: string}
      *                                                status: VOIDED, REFUNDED, PARTIALLY_REFUNDED, PRE_AUTHORIZED, APPROVED, DECLINED,
      *                                                PENDING_BANK, FIRST_COMMIT, REVERSAL, NOT_FOUND, FOREIGN, UNKNOWN or ERROR
+     * @param \CMI\Payment\Model\Transaction $transaction
      */
-    public function sync(Transaction $transaction, ?array $known = null): array
+    public function sync(Transaction $transaction, array $known = null)
     {
         if (!$this->settings->isApiEnabled($transaction->getStoreId())) {
             return ['status' => 'ERROR', 'message' => $this->t('The CMI API is not configured (Complete Kit with API URL, username and password).')];
         }
         try {
-            $status = $known ?? $this->api->request('ORDERSTATUS', $transaction);
+            $status = isset($known) ? $known : $this->api->request('ORDERSTATUS', $transaction);
         } catch (ApiException $e) {
             return ['status' => 'ERROR', 'message' => $this->t('Could not check the payment with CMI: %1', $e->getMessage())];
         }
@@ -466,9 +490,12 @@ class TransactionManager
      * Verify ownership and CMI's state before an action; null when it may be sent.
      * When CMI's state differs (e.g. confirmed in the CMI back office), the payment record is
      * brought in line first, then the refusal is explained.
+     * @return \CMI\Payment\Model\Service\ActionResult|null
+     * @param string $action
      */
-    private function guard(Transaction $transaction, string $action): ?ActionResult
+    private function guard(Transaction $transaction, $action)
     {
+        $action = (string) $action;
         try {
             $status = $this->api->request('ORDERSTATUS', $transaction);
         } catch (ApiException $e) {
@@ -489,7 +516,7 @@ class TransactionManager
             'voided' => $this->t('This payment is already voided on CMI.'),
             'unknown_state' => $this->t('CMI did not report the payment state, so nothing was sent. Please check the order in the CMI back office.'),
         ];
-        $message = $messages[$reason] ?? $reason;
+        $message = isset($messages[$reason]) ? $messages[$reason] : $reason;
         if ($reason !== 'unknown_state') {
             $message .= ' ' . $this->t('Click Check CMI to update the order.');
         }
@@ -501,7 +528,7 @@ class TransactionManager
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     /** @return string[] ORDERHISTORY lines, or none when CMI's history can't be read */
-    private function history(Transaction $transaction): array
+    private function history(Transaction $transaction)
     {
         try {
             return $this->api->request('ORDERHISTORY', $transaction)['HISTORY'];
@@ -510,8 +537,12 @@ class TransactionManager
         }
     }
 
-    /** Total refunded on CMI (charged currency), or null when CMI's history can't be read. */
-    private function refundedOnCmi(Transaction $transaction): ?float
+    /**
+     * Total refunded on CMI (charged currency), or null when CMI's history can't be read.
+     *
+     * @return float|null
+     */
+    private function refundedOnCmi(Transaction $transaction)
     {
         $totals = TransactionGuard::historyTotals($this->history($transaction));
 
@@ -523,7 +554,7 @@ class TransactionManager
      *
      * @return float amount recorded now (charged currency)
      */
-    private function recordBackOfficeRefunds(Transaction $transaction, array $totals): float
+    private function recordBackOfficeRefunds(Transaction $transaction, array $totals)
     {
         if ($totals['captured'] <= 0 || !$transaction->hasKnownAmount()) {
             return 0.0;
@@ -544,9 +575,14 @@ class TransactionManager
         return $missing;
     }
 
-    /** @return array<string, mixed>|ActionResult */
-    private function call(string $type, Transaction $transaction, ?string $total = null)
+    /**
+     * @return array<string, mixed>|ActionResult
+     * @param string|null $total
+     * @param string $type
+     */
+    private function call($type, Transaction $transaction, $total = null)
     {
+        $type = (string) $type;
         try {
             return $this->api->request($type, $transaction, $total);
         } catch (ApiException $e) {
@@ -557,16 +593,26 @@ class TransactionManager
         }
     }
 
-    private function rejected(Transaction $transaction, array $answer, string $fallback): ActionResult
+    /**
+     * @param string $fallback
+     * @return \CMI\Payment\Model\Service\ActionResult
+     */
+    private function rejected(Transaction $transaction, array $answer, $fallback)
     {
-        $message = trim((string) ($answer['ErrMsg'] ?? '')) !== '' ? $fallback . ' ' . $answer['ErrMsg'] : $fallback;
+        $fallback = (string) $fallback;
+        $message = trim((string) (isset($answer['ErrMsg']) ? $answer['ErrMsg'] : '')) !== '' ? $fallback . ' ' . $answer['ErrMsg'] : $fallback;
         $this->repository->log($transaction, Repo::LOG_ERROR, $message);
 
         return ActionResult::error($message, 'rejected');
     }
 
-    private function setPaymentState(Transaction $transaction, string $state, array $answer): void
+    /**
+     * @return void
+     * @param string $state
+     */
+    private function setPaymentState(Transaction $transaction, $state, array $answer)
     {
+        $state = (string) $state;
         $transaction->setPaymentState($state);
         $transaction->setLastResponse($answer);
         if ($state !== PaymentState::INITIATED) {
@@ -575,16 +621,25 @@ class TransactionManager
         $this->repository->save($transaction);
     }
 
-    /** @return array{status: string, message: string} */
-    private function synced(Transaction $transaction, string $status, string $message): array
+    /**
+     * @return array{status: string, message: string}
+     * @param string $status
+     * @param string $message
+     */
+    private function synced(Transaction $transaction, $status, $message)
     {
+        $status = (string) $status;
+        $message = (string) $message;
         $this->repository->save($transaction);
         $this->repository->log($transaction, Repo::LOG_INFO, $message);
 
         return ['status' => $status, 'message' => $message];
     }
 
-    private function locked(Transaction $transaction, callable $operation): ActionResult
+    /**
+     * @return \CMI\Payment\Model\Service\ActionResult
+     */
+    private function locked(Transaction $transaction, callable $operation)
     {
         if (!$this->settings->isApiEnabled($transaction->getStoreId())) {
             return ActionResult::error($this->t('The CMI API is not configured (Complete Kit with API URL, username and password).'), 'not_configured');
@@ -602,16 +657,26 @@ class TransactionManager
         }
     }
 
-    private function na(string $value): string
+    /**
+     * @param string $value
+     * @return string
+     */
+    private function na($value)
     {
+        $value = (string) $value;
         $value = trim($value);
 
         return $value !== '' ? $value : $this->t('n/a');
     }
 
-    /** @param mixed ...$arguments */
-    private function t(string $text, ...$arguments): string
+    /**
+     * @param mixed ...$arguments
+     * @param string $text
+     * @return string
+     */
+    private function t($text, ...$arguments)
     {
-        return (string) __($text, ...$arguments);
+        $text = (string) $text;
+        return (string) call_user_func_array('__', array_merge([$text], $arguments));
     }
 }

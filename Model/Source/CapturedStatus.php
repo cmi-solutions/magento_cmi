@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -26,7 +24,7 @@ class CapturedStatus extends Status
 
     public function toOptionArray()
     {
-        return array_values(array_filter(parent::toOptionArray(), static function (array $option): bool {
+        return array_values(array_filter(parent::toOptionArray(), static function (array $option) {
             return $option['value'] !== '' && $option['value'] !== Settings::STATUS_PREAUTHORIZED;
         }));
     }

@@ -79,16 +79,11 @@
     </virtualType>
 
     <!-- Technical log: var/log/cmi_payment.log (never card data or secrets). -->
-    <virtualType name="CMIPaymentLogHandler" type="Magento\Framework\Logger\Handler\Base">
-        <arguments>
-            <argument name="fileName" xsi:type="string">/var/log/cmi_payment.log</argument>
-        </arguments>
-    </virtualType>
     <virtualType name="CMIPaymentMonolog" type="Magento\Framework\Logger\Monolog">
         <arguments>
             <argument name="name" xsi:type="string">cmi_payment</argument>
             <argument name="handlers" xsi:type="array">
-                <item name="system" xsi:type="object">CMIPaymentLogHandler</item>
+                <item name="system" xsi:type="object">CMI\Payment\Model\Logger\Handler</item>
             </argument>
         </arguments>
     </virtualType>
@@ -126,12 +121,8 @@
         </arguments>
     </virtualType>
 
-    <!-- The payment form posts to CMI's page: allowed by the Content Security Policy. -->
-    <type name="Magento\Csp\Model\CompositePolicyCollector">
-        <arguments>
-            <argument name="collectors" xsi:type="array">
-                <item name="cmi_payment" xsi:type="object" sortOrder="200">CMI\Payment\Model\Csp\GatewayPolicyCollector\Proxy</item>
-            </argument>
-        </arguments>
+    <!-- Why CMI refused a refund (Magento 2.0's credit memo service loses the message). -->
+    <type name="Magento\Sales\Model\Service\CreditmemoService">
+        <plugin name="cmi_payment_creditmemo_refund_message" type="CMI\Payment\Plugin\CreditmemoRefundMessage"/>
     </type>
 </config>

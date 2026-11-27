@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -31,7 +29,11 @@ class OrderFromLink
         $this->links = $links;
     }
 
-    public function get(RequestInterface $request): ?Order
+    /**
+     * @param \Magento\Framework\App\RequestInterface $request
+     * @return \Magento\Sales\Model\Order|null
+     */
+    public function get(RequestInterface $request)
     {
         $incrementId = trim((string) $request->getParam('order'));
         $key = trim((string) $request->getParam('key'));

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -11,17 +9,18 @@ declare(strict_types=1);
 
 namespace CMI\Payment\Controller\Adminhtml\Transaction;
 
-use Magento\Framework\App\Action\HttpGetActionInterface;
-use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultInterface;
 
 /**
  * Check CMI: reads the payment's state at CMI and brings the order in line (order page button,
  * protected by the admin URL key, and the CMI payment tab, by the form key).
  */
-class Check extends AbstractAction implements HttpGetActionInterface, HttpPostActionInterface
+class Check extends AbstractAction
 {
-    public function execute(): ResultInterface
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
     {
         $order = $this->order();
         $transaction = $order ? $this->transaction($order) : null;

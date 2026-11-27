@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -12,6 +10,7 @@ declare(strict_types=1);
 namespace CMI\Payment\Gateway\Command;
 
 use CMI\Payment\Model\Config\Settings;
+use CMI\Payment\Model\Service\RefundFailure;
 use CMI\Payment\Model\Service\TransactionManager;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Gateway\CommandInterface;
@@ -30,16 +29,36 @@ class RefundCommand implements CommandInterface
     private $transactions;
     /** @var Settings */
     private $settings;
+    /** @var RefundFailure */
+    private $failure;
 
-    public function __construct(TransactionManager $manager, PaymentTransactions $transactions, Settings $settings)
+    public function __construct(TransactionManager $manager, PaymentTransactions $transactions, Settings $settings, RefundFailure $failure)
     {
         $this->manager = $manager;
         $this->transactions = $transactions;
         $this->settings = $settings;
+        $this->failure = $failure;
     }
 
-    /** @throws LocalizedException */
+    /**
+     * @throws LocalizedException
+     * @param mixed[] $commandSubject
+     */
     public function execute(array $commandSubject)
+    {
+        try {
+            return $this->refund($commandSubject);
+        } catch (\Exception $e) {
+            $this->failure->remember($e->getMessage());
+            throw $e;
+        }
+    }
+
+    /**
+     * @throws LocalizedException
+     * @param mixed[] $commandSubject
+     */
+    private function refund(array $commandSubject)
     {
         /** @var Payment $payment */
         $payment = SubjectReader::readPayment($commandSubject)->getPayment();
@@ -58,7 +77,7 @@ class RefundCommand implements CommandInterface
         $payment->setTransactionId(PaymentTransactions::transactionId($transaction, $result->answer, 'refund'));
         $payment->setIsTransactionClosed(true);
         $payment->setShouldCloseParentTransaction($result->code === 'full');
-        $order->addCommentToStatusHistory($result->message);
+        $order->addStatusHistoryComment($result->message);
 
         return null;
     }

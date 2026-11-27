@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -35,6 +33,7 @@ class InitializeCommand implements CommandInterface
 
     /**
      * @throws LocalizedException when the order cannot be paid with CMI
+     * @param mixed[] $commandSubject
      */
     public function execute(array $commandSubject)
     {

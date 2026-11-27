@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -19,15 +17,15 @@ namespace CMI\Payment\Model\Protocol;
  */
 class ApiResponseParser
 {
-    private const FIELDS = ['Response', 'ProcReturnCode', 'ErrMsg', 'OrderId', 'TransId', 'HostRefNum', 'AuthCode'];
+    const FIELDS = ['Response', 'ProcReturnCode', 'ErrMsg', 'OrderId', 'TransId', 'HostRefNum', 'AuthCode'];
 
-    private const EXTRA_FIELDS = [
+    const EXTRA_FIELDS = [
         'TRANS_STAT', 'CHARGE_TYPE_CD', 'AUTH_CODE', 'TRANS_ID', 'HOST_REF_NUM', 'CAPTURE_AMT',
         'ORIG_TRANS_AMT', 'CAPTURE_DTTM', 'AUTH_DTTM', 'PAN', 'ORDERSTATUS',
     ];
 
     /** Patterns reading values from the text of an <ORDERSTATUS> block. */
-    private const INLINE = [
+    const INLINE = [
         'TRANS_STAT' => '/TRANS_STAT:([A-Za-z0-9_]+)/i',
         'CHARGE_TYPE_CD' => '/CHARGE_TYPE_CD:([A-Za-z0-9_]+)/i',
         'CAPTURE_AMT' => '/CAPTURE_AMT:([0-9.]+)/i',
@@ -40,8 +38,9 @@ class ApiResponseParser
      * @return array<string, mixed>
      *
      * @throws ApiException when the body is not a CMI API answer
+     * @param string $body
      */
-    public static function parse(string $body): array
+    public static function parse($body)
     {
         $body = trim($body);
         if ($body === '') {
@@ -113,8 +112,13 @@ class ApiResponseParser
         return $result;
     }
 
-    private static function clean(string $value): string
+    /**
+     * @param string $value
+     * @return string
+     */
+    private static function clean($value)
     {
+        $value = (string) $value;
         return trim(strip_tags($value));
     }
 }

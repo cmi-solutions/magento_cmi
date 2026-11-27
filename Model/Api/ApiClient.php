@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -23,7 +21,7 @@ use CMI\Payment\Model\Transaction;
  */
 class ApiClient
 {
-    private const TIMEOUT_SECONDS = 45;
+    const TIMEOUT_SECONDS = 45;
 
     /** @var Settings */
     private $settings;
@@ -43,8 +41,9 @@ class ApiClient
      * @return array<string, mixed> parsed answer
      *
      * @throws ApiException
+     * @param \CMI\Payment\Model\Transaction $transaction
      */
-    public function request(string $type, Transaction $transaction, ?string $total = null): array
+    public function request($type, Transaction $transaction, $total = null)
     {
         $storeId = $transaction->getStoreId();
         if (!$this->settings->isApiEnabled($storeId)) {
@@ -73,8 +72,13 @@ class ApiClient
         return ApiResponseParser::parse($this->post($url, $xml));
     }
 
-    /** @throws ApiException */
-    protected function post(string $url, string $xml): string
+    /**
+     * @throws ApiException
+     * @param string $url
+     * @param string $xml
+     * @return string
+     */
+    protected function post($url, $xml)
     {
         if (!function_exists('curl_init')) {
             throw new ApiException('no_curl', 'The PHP cURL extension is required to call the CMI API.');

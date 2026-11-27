@@ -10,6 +10,10 @@
     <type name="Magento\Sales\Block\Adminhtml\Order\View">
         <plugin name="cmi_payment_order_view_buttons" type="CMI\Payment\Plugin\OrderViewButtons"/>
     </type>
+    <!-- "Check CMI" in the actions of the orders grid. -->
+    <type name="Magento\Ui\Component\MassAction">
+        <plugin name="cmi_payment_order_grid_mass_action" type="CMI\Payment\Plugin\OrderGridMassAction"/>
+    </type>
     <!-- Warning on every admin page while CMI is offered on its test platform. -->
     <type name="Magento\Framework\Notification\MessageList">
         <arguments>

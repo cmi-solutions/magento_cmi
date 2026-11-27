@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -31,7 +29,11 @@ class CapturedStatus implements ObserverInterface
         $this->settings = $settings;
     }
 
-    public function execute(Observer $observer): void
+    /**
+     * @param \Magento\Framework\Event\Observer $observer
+     * @return void
+     */
+    public function execute(Observer $observer)
     {
         $invoice = $observer->getEvent()->getData('invoice');
         if (!$invoice instanceof Invoice) {

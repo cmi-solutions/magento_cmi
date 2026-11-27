@@ -14,7 +14,7 @@
                     <resource id="Magento_Sales::sales_operation">
                         <resource id="Magento_Sales::sales_order">
                             <resource id="Magento_Sales::actions">
-                                <resource id="CMI_Payment::actions" title="CMI payment: Check CMI and Void at CMI" translate="title" sortOrder="200"/>
+                                <resource id="CMI_Payment::actions" title="CMI payment: Check CMI and Void at CMI" sortOrder="200"/>
                             </resource>
                         </resource>
                     </resource>

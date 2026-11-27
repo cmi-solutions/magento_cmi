@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -58,7 +56,10 @@ class Info extends PaymentInfo
         return $transport->addData($data);
     }
 
-    private function isMerchantView(): bool
+    /**
+     * @return bool
+     */
+    private function isMerchantView()
     {
         return $this->_appState->getAreaCode() === Area::AREA_ADMINHTML && !$this->getIsSecureMode();
     }

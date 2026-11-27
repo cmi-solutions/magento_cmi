@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Upgrade test, step 1 (module 1.4.7 installed): writes 1.x settings and creates two 1.x orders,
  * one paid with 1.x (invoiced, TransId saved as 1.x did) and one still waiting for CMI's answer.
@@ -28,7 +26,10 @@ foreach ($legacy as $field => $value) {
 $writer->save('payment/cmiecom/ClientId', '600000001', 'websites', 1);
 get(\Magento\Framework\App\Config\ReinitableConfigInterface::class)->reinit();
 
-function place(): Order
+/**
+ * @return \Magento\Sales\Model\Order
+ */
+function place()
 {
     $stores = get(\Magento\Store\Model\StoreManagerInterface::class);
     $stores->setCurrentStore($stores->getStore(1));
@@ -39,7 +40,7 @@ function place(): Order
     $address = static function () {
         $address = make(\Magento\Quote\Api\Data\AddressInterface::class);
         $address->setFirstname('Said')->setLastname('El Idrissi')->setStreet(['15 rue Ibn Battouta'])->setCity('Casablanca')
-            ->setCountryId('MA')->setPostcode('20000')->setTelephone('0600000000')->setEmail('said@example.test');
+            ->setCountryId('MA')->setPostcode('20000')->setTelephone('0600000000')->setEmail('said@example.com');
 
         return $address;
     };
@@ -49,7 +50,7 @@ function place(): Order
     $payment = make(\Magento\Quote\Api\Data\PaymentInterface::class);
     $payment->setMethod('cmiecom');
     $orderId = (int) get(\Magento\Checkout\Api\GuestPaymentInformationManagementInterface::class)
-        ->savePaymentInformationAndPlaceOrder($maskedId, 'said@example.test', $payment, $address());
+        ->savePaymentInformationAndPlaceOrder($maskedId, 'said@example.com', $payment, $address());
     $order = make(Order::class);
     $order->load($orderId);
 

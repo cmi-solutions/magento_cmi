@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -34,7 +32,11 @@ class PaymentAvailability implements ObserverInterface
         $this->paymentRequest = $paymentRequest;
     }
 
-    public function execute(Observer $observer): void
+    /**
+     * @param \Magento\Framework\Event\Observer $observer
+     * @return void
+     */
+    public function execute(Observer $observer)
     {
         /** @var MethodInterface|null $method */
         $method = $observer->getEvent()->getData('method_instance');

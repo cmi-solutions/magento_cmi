@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -34,8 +32,10 @@ class CustomerResult
      * @param bool $approvedByCmi CMI's signed return said "approved" (the callback may be on its way)
      *
      * @return array{state: string, label: string, message: string, confirming: bool, retry_url: string, refresh_url: string, increment_id: string}
+     * @param \CMI\Payment\Model\Transaction|null $transaction
+     * @param \Magento\Sales\Model\Order $order
      */
-    public function describe(?Transaction $transaction, Order $order, bool $approvedByCmi = false): array
+    public function describe($transaction, Order $order, $approvedByCmi = false)
     {
         $texts = [
             PaymentState::CONFIRMED => [__('Payment successful'), __('Your card payment was accepted.')],
@@ -47,7 +47,7 @@ class CustomerResult
             PaymentState::INITIATED => [__('Awaiting payment'), __('We have not received the result of your card payment yet.')],
         ];
         $state = $transaction ? $transaction->getPaymentState() : PaymentState::INITIATED;
-        [$label, $message] = $texts[$state] ?? $texts[PaymentState::INITIATED];
+        list($label, $message) = isset($texts[$state]) ? $texts[$state] : $texts[PaymentState::INITIATED];
         if ($state === PaymentState::FAILED && $order->getState() === Order::STATE_CANCELED) {
             $message = __('The card payment was not accepted and the order was cancelled.');
         }

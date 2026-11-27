@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -22,8 +20,6 @@ use CMI\Payment\Model\Transaction;
 use CMI\Payment\Model\TransactionRepository as Repo;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
-use Magento\Framework\App\Action\HttpGetActionInterface;
-use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Sales\Model\Order;
@@ -33,10 +29,8 @@ use Magento\Sales\Model\Order;
  * CMI shows no payment for it: this link never undoes a payment, only the merchant can void or
  * refund one.
  */
-class Cancel extends Action implements HttpGetActionInterface
+class Cancel extends Action
 {
-    /** @var RequestInterface */
-    private $request;
     /** @var OrderFromLink */
     private $orderFromLink;
     /** @var Repo */
@@ -54,31 +48,30 @@ class Cancel extends Action implements HttpGetActionInterface
 
     public function __construct(
         Context $context,
-        RequestInterface $request,
         OrderFromLink $orderFromLink,
         Repo $repository,
         OrderUpdater $orders,
         TransactionManager $manager,
         Settings $settings,
         ResultLinks $links,
-        ResultFactory $resultFactory,
         Log $log
     ) {
         parent::__construct($context);
-        $this->request = $request;
         $this->orderFromLink = $orderFromLink;
         $this->repository = $repository;
         $this->orders = $orders;
         $this->manager = $manager;
         $this->settings = $settings;
         $this->links = $links;
-        $this->resultFactory = $resultFactory;
         $this->log = $log;
     }
 
-    public function execute(): ResultInterface
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
     {
-        $order = $this->orderFromLink->get($this->request);
+        $order = $this->orderFromLink->get($this->getRequest());
         if (!$order) {
             return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)->setPath('');
         }
@@ -96,7 +89,10 @@ class Cancel extends Action implements HttpGetActionInterface
         return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)->setUrl($this->links->resultUrl($order));
     }
 
-    private function cancel(Transaction $transaction): void
+    /**
+     * @return void
+     */
+    private function cancel(Transaction $transaction)
     {
         $order = $this->orders->orderOf($transaction);
         if (!$order) {
@@ -111,7 +107,7 @@ class Cancel extends Action implements HttpGetActionInterface
                 $check = (string) $this->manager->sync($transaction)['status'];
                 // The check may have updated the payment and the order.
                 $transaction = $this->repository->refresh($transaction);
-                $order = $this->orders->orderOf($transaction) ?? $order;
+                $order = $this->orders->orderOf($transaction) !== null ? $this->orders->orderOf($transaction) : $order;
             }
             $allowed = PaymentState::customerCancelAllowed($check)
                 && PaymentState::isAwaitingPayment($transaction->getPaymentState())

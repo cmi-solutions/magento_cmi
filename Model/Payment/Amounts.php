@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -23,18 +21,28 @@ namespace CMI\Payment\Model\Payment;
  */
 class Amounts
 {
-    public const MAD = 'MAD';
-    public const MAD_NUMERIC = '504';
+    const MAD = 'MAD';
+    const MAD_NUMERIC = '504';
 
     /** Amounts below this count as zero (rounding tolerance). */
-    public const EPSILON = 0.005;
+    const EPSILON = 0.005;
 
-    public static function toCharged(float $orderAmount, float $rate): float
+    /**
+     * @param float $orderAmount
+     * @param float $rate
+     * @return float
+     */
+    public static function toCharged($orderAmount, $rate)
     {
         return round($orderAmount * $rate, 2);
     }
 
-    public static function fromCharged(float $chargedAmount, float $rate): float
+    /**
+     * @param float $chargedAmount
+     * @param float $rate
+     * @return float
+     */
+    public static function fromCharged($chargedAmount, $rate)
     {
         return $rate > 0 ? round($chargedAmount / $rate, 2) : 0.0;
     }
@@ -47,8 +55,11 @@ class Amounts
      * using it would undercharge, so it is refused.
      *
      * @return float the rate, or 0.0 when no usable rate exists
+     * @param float $orderCurrencyRate
+     * @param float $chargedCurrencyRate
+     * @param bool $sameCurrency
      */
-    public static function rateBetween(float $orderCurrencyRate, float $chargedCurrencyRate, bool $sameCurrency): float
+    public static function rateBetween($orderCurrencyRate, $chargedCurrencyRate, $sameCurrency)
     {
         if ($sameCurrency) {
             return 1.0;
@@ -68,8 +79,10 @@ class Amounts
      * Refund balance of a payment, in the charged currency.
      *
      * @return array{total: float, refunded: float, remaining: float}
+     * @param float $chargedTotal
+     * @param float $refunded
      */
-    public static function balance(float $chargedTotal, float $refunded): array
+    public static function balance($chargedTotal, $refunded)
     {
         $refunded = min($chargedTotal, max(0.0, $refunded));
 
@@ -86,8 +99,12 @@ class Amounts
      * remaining amounts on both sides, so no rounding leftover (e.g. 0.01) remains.
      *
      * @return array{charged: float, order: float, full: bool}
+     * @param float $refundCharged
+     * @param float $remainingCharged
+     * @param float $remainingOrder
+     * @param float $rate
      */
-    public static function splitRefund(float $refundCharged, float $remainingCharged, float $remainingOrder, float $rate): array
+    public static function splitRefund($refundCharged, $remainingCharged, $remainingOrder, $rate)
     {
         if ($refundCharged >= $remainingCharged - self::EPSILON) {
             return ['charged' => round($remainingCharged, 2), 'order' => round($remainingOrder, 2), 'full' => true];
@@ -108,8 +125,11 @@ class Amounts
      * @param float $rateBase charged currency per 1 unit of the base currency, frozen at payment
      *
      * @return array{charged: float, base: float, full: bool}
+     * @param float $refundBase
+     * @param float $remainingBase
+     * @param float $remainingCharged
      */
-    public static function refundFromBase(float $refundBase, float $remainingBase, float $remainingCharged, float $rateBase): array
+    public static function refundFromBase($refundBase, $remainingBase, $remainingCharged, $rateBase)
     {
         if ($refundBase >= $remainingBase - self::EPSILON) {
             return ['charged' => round($remainingCharged, 2), 'base' => round($remainingBase, 2), 'full' => true];
@@ -122,8 +142,12 @@ class Amounts
         ];
     }
 
-    /** Parse an amount typed by the merchant ("10,50", "10.50", " 10.5 "); 0.0 when invalid. */
-    public static function parse($raw): float
+    /**
+     * Parse an amount typed by the merchant ("10,50", "10.50", " 10.5 "); 0.0 when invalid.
+     *
+     * @return float
+     */
+    public static function parse($raw)
     {
         $value = str_replace([',', ' '], ['.', ''], trim((string) $raw));
         if ($value === '' || !is_numeric($value)) {

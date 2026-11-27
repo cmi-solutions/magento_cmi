@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -9,11 +7,10 @@ declare(strict_types=1);
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  */
 
-namespace CMI\Payment\Setup\Patch\Data;
+namespace CMI\Payment\Setup\Data;
 
 use CMI\Payment\Model\Config\Settings;
 use Magento\Framework\Setup\ModuleDataSetupInterface;
-use Magento\Framework\Setup\Patch\DataPatchInterface;
 use Magento\Sales\Model\Order;
 
 /**
@@ -21,28 +18,24 @@ use Magento\Sales\Model\Order;
  * Payment state), "CMI payment authorized (to confirm)" (Processing state). Kept on uninstall:
  * orders use them.
  */
-class InstallOrderStatuses implements DataPatchInterface
+class InstallOrderStatuses
 {
-    private const STATUSES = [
+    const STATUSES = [
         Settings::STATUS_AWAITING => ['Awaiting CMI payment', Order::STATE_PENDING_PAYMENT],
         Settings::STATUS_DECLINED => ['CMI payment declined', Order::STATE_PENDING_PAYMENT],
         Settings::STATUS_PREAUTHORIZED => ['CMI payment authorized (to confirm)', Order::STATE_PROCESSING],
     ];
 
-    /** @var ModuleDataSetupInterface */
-    private $setup;
-
-    public function __construct(ModuleDataSetupInterface $setup)
+    /**
+     * @param \Magento\Framework\Setup\ModuleDataSetupInterface $setup
+     * @return void
+     */
+    public function apply(ModuleDataSetupInterface $setup)
     {
-        $this->setup = $setup;
-    }
-
-    public function apply()
-    {
-        $db = $this->setup->getConnection();
-        $statusTable = $this->setup->getTable('sales_order_status');
-        $stateTable = $this->setup->getTable('sales_order_status_state');
-        foreach (self::STATUSES as $status => [$label, $state]) {
+        $db = $setup->getConnection();
+        $statusTable = $setup->getTable('sales_order_status');
+        $stateTable = $setup->getTable('sales_order_status_state');
+        foreach (self::STATUSES as $status => list($label, $state)) {
             $db->insertOnDuplicate($statusTable, ['status' => $status, 'label' => $label], ['label']);
             $db->insertOnDuplicate($stateTable, [
                 'status' => $status,
@@ -51,17 +44,5 @@ class InstallOrderStatuses implements DataPatchInterface
                 'visible_on_front' => 1,
             ], ['visible_on_front']);
         }
-
-        return $this;
-    }
-
-    public static function getDependencies()
-    {
-        return [];
-    }
-
-    public function getAliases()
-    {
-        return [];
     }
 }

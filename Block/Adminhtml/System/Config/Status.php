@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -55,6 +53,9 @@ class Status extends Field
         $this->resource = $resource;
     }
 
+    /**
+     * @param \Magento\Framework\Data\Form\Element\AbstractElement $element
+     */
     public function render(AbstractElement $element)
     {
         $storeId = $this->scopeStoreId();
@@ -68,15 +69,18 @@ class Status extends Field
         if (!$notices && $this->settings->isActive($storeId)) {
             $notices[] = '<div class="message message-success">' . $this->escapeHtml(__('CMI is offered at checkout.')) . '</div>';
         }
-        $this->frontendUrl->setScope($storeId ?? $this->defaultStoreId());
+        $this->frontendUrl->setScope(isset($storeId) ? $storeId : $this->defaultStoreId());
         $addresses = '<p>' . $this->escapeHtml(__('CMI calls the shop after each payment at %1. The shop must use HTTPS and be reachable from the internet.', $this->frontendUrl->getUrl('cmi/payment/callback', ['_secure' => true, '_nosid' => true]))) . '</p>';
 
-        return '<tr id="row_' . $this->escapeHtmlAttr($element->getHtmlId()) . '"><td colspan="4"><div class="cmi-settings-status">'
+        return '<tr id="row_' . htmlspecialchars((string) $element->getHtmlId(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"><td colspan="4"><div class="cmi-settings-status">'
             . implode('', $notices) . $addresses . '</div></td></tr>';
     }
 
-    /** @return string[] */
-    private function warnings(?int $storeId): array
+    /**
+     * @return string[]
+     * @param int|null $storeId
+     */
+    private function warnings($storeId)
     {
         $warnings = [];
         if (!$this->settings->isPaymentConfigured($storeId)) {
@@ -105,8 +109,12 @@ class Status extends Field
         return $warnings;
     }
 
-    /** Whether Magento's cron ran the automatic checks in the last hour (or never had the chance). */
-    private function cronRuns(): bool
+    /**
+     * Whether Magento's cron ran the automatic checks in the last hour (or never had the chance).
+     *
+     * @return bool
+     */
+    private function cronRuns()
     {
         $db = $this->resource->getConnection();
         $table = $this->resource->getTableName('cron_schedule');
@@ -127,7 +135,10 @@ class Status extends Field
         return $recent > 0;
     }
 
-    private function scopeStoreId(): ?int
+    /**
+     * @return int|null
+     */
+    private function scopeStoreId()
     {
         $request = $this->getRequest();
         try {
@@ -146,7 +157,10 @@ class Status extends Field
         return null;
     }
 
-    private function defaultStoreId(): int
+    /**
+     * @return int
+     */
+    private function defaultStoreId()
     {
         $store = $this->stores->getDefaultStoreView();
 

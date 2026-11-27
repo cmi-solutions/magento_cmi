@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -42,7 +40,10 @@ class CaptureCommand implements CommandInterface
         $this->settings = $settings;
     }
 
-    /** @throws LocalizedException */
+    /**
+     * @throws LocalizedException
+     * @param mixed[] $commandSubject
+     */
     public function execute(array $commandSubject)
     {
         /** @var Payment $payment */
@@ -70,7 +71,7 @@ class CaptureCommand implements CommandInterface
         }
         $payment->setTransactionId(PaymentTransactions::transactionId($transaction, $result->answer, 'capture'));
         $payment->setIsTransactionClosed(true);
-        $order->addCommentToStatusHistory($result->message);
+        $order->addStatusHistoryComment($result->message);
 
         return null;
     }

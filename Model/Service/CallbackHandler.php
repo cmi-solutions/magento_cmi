@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -27,9 +25,9 @@ use Magento\Sales\Model\Order;
 class CallbackHandler
 {
     /** Answers CMI understands. */
-    public const ANSWER_POSTAUTH = 'ACTION=POSTAUTH';
-    public const ANSWER_APPROVED = 'APPROVED';
-    public const ANSWER_FAILURE = 'FAILURE';
+    const ANSWER_POSTAUTH = 'ACTION=POSTAUTH';
+    const ANSWER_APPROVED = 'APPROVED';
+    const ANSWER_FAILURE = 'FAILURE';
 
     /** @var Settings */
     private $settings;
@@ -57,14 +55,14 @@ class CallbackHandler
      *
      * @return array{transaction: Transaction|null, order: Order|null, answer: string, valid: bool}
      */
-    public function handle(array $fields, bool $isServer): array
+    public function handle(array $fields, $isServer)
     {
         $fields = array_filter($fields, 'is_scalar');
         $refused = ['transaction' => null, 'order' => null, 'answer' => self::ANSWER_FAILURE, 'valid' => false];
         // Only the values the signature covers are used (HTML-decoded): a value rewritten with
         // entities keeps its signature, so its raw form must never select or change anything.
         $signed = CmiProtocol::signedValues($fields);
-        $oid = (string) ($signed['oid'] ?? $signed['ReturnOid'] ?? '');
+        $oid = (string) (isset($signed['oid']) ? $signed['oid'] : (isset($signed['ReturnOid']) ? $signed['ReturnOid'] : ''));
         if (!CmiProtocol::isWellFormedOid($oid)) {
             $this->log->warning(sprintf('CMI %s rejected: malformed OrderId.', $isServer ? 'callback' : 'browser return'));
 
@@ -99,7 +97,7 @@ class CallbackHandler
         }
         try {
             $transaction = $this->repository->refresh($transaction);
-            $order = $this->orders->orderOf($transaction) ?? $order;
+            $order = $this->orders->orderOf($transaction) !== null ? $this->orders->orderOf($transaction) : $order;
             $answer = $this->process($transaction, $order, $signed);
         } finally {
             if ($locked) {
@@ -110,12 +108,15 @@ class CallbackHandler
         return ['transaction' => $transaction, 'order' => $order, 'answer' => $answer, 'valid' => true];
     }
 
-    private function process(Transaction $transaction, Order $order, array $fields): string
+    /**
+     * @return string
+     */
+    private function process(Transaction $transaction, Order $order, array $fields)
     {
-        $approved = (string) ($fields['ProcReturnCode'] ?? '') === '00';
+        $approved = (string) (isset($fields['ProcReturnCode']) ? $fields['ProcReturnCode'] : '') === '00';
         $current = $transaction->getPaymentState();
-        $code = (string) ($fields['ProcReturnCode'] ?? '');
-        $transId = (string) ($fields['TransId'] ?? '');
+        $code = (string) (isset($fields['ProcReturnCode']) ? $fields['ProcReturnCode'] : '');
+        $transId = (string) (isset($fields['TransId']) ? $fields['TransId'] : '');
 
         $automatic = $this->settings->confirmationMode($transaction->getStoreId()) === Settings::MODE_AUTOMATIC;
         if ($current === PaymentState::CONFIRMED || ($this->orders->isPaid($order) && $current !== PaymentState::PRE_CONFIRMATION_REQUIRED)) {
@@ -134,7 +135,7 @@ class CallbackHandler
         }
 
         if (!$approved) {
-            $message = $this->t('CMI callback: payment declined (%1, ProcReturnCode %2).', trim((string) ($fields['ErrMsg'] ?? '')) !== '' ? (string) $fields['ErrMsg'] : $this->t('declined'), $code);
+            $message = $this->t('CMI callback: payment declined (%1, ProcReturnCode %2).', trim((string) (isset($fields['ErrMsg']) ? $fields['ErrMsg'] : '')) !== '' ? (string) $fields['ErrMsg'] : $this->t('declined'), $code);
             $this->orders->markDeclined($order, $message);
             $this->setState($transaction, PaymentState::FAILED, $fields);
             $this->repository->log($transaction, Repo::LOG_WARNING, $message);
@@ -142,14 +143,14 @@ class CallbackHandler
             return self::ANSWER_APPROVED;
         }
 
-        $currency = trim((string) ($fields['currency'] ?? ''));
+        $currency = trim((string) (isset($fields['currency']) ? $fields['currency'] : ''));
         if ($currency !== $transaction->text('currency_num')) {
             // Signed by CMI, so this should never happen: don't let CMI capture it.
             $this->repository->log($transaction, Repo::LOG_ERROR, $this->t('CMI callback: CMI approved the payment in currency %1, not in the currency sent (%2). The payment was not accepted; check it in the CMI back office.', $currency !== '' ? $currency : '?', $transaction->text('currency_num')));
 
             return self::ANSWER_FAILURE;
         }
-        $amount = round((float) str_replace(',', '.', (string) ($fields['amount'] ?? '0')), 2);
+        $amount = round((float) str_replace(',', '.', (string) (isset($fields['amount']) ? $fields['amount'] : '0')), 2);
         if (!CmiProtocol::amountMatches($amount, $transaction->number('amount_charged'), $transaction->isLegacy())) {
             // Signed by CMI, so this should never happen: don't let CMI capture it.
             $this->repository->log($transaction, Repo::LOG_ERROR, $this->t('CMI callback: the amount approved by CMI (%1) is not the amount sent (%2). The payment was not accepted; check it in the CMI back office.', CmiProtocol::formatAmount($amount), CmiProtocol::formatAmount($transaction->number('amount_charged'))));
@@ -200,23 +201,37 @@ class CallbackHandler
         return self::ANSWER_APPROVED;
     }
 
-    /** Whether CMI's own records show the payment captured (Check CMI or the capture check). */
-    private function captureVerified(Transaction $transaction): bool
+    /**
+     * Whether CMI's own records show the payment captured (Check CMI or the capture check).
+     *
+     * @return bool
+     */
+    private function captureVerified(Transaction $transaction)
     {
         return PaymentState::isCapturedTransStat($transaction->text('trans_stat'));
     }
 
-    private function setState(Transaction $transaction, string $state, array $fields): void
+    /**
+     * @return void
+     * @param string $state
+     */
+    private function setState(Transaction $transaction, $state, array $fields)
     {
+        $state = (string) $state;
         $transaction->setPaymentState($state);
         $transaction->setLastResponse($fields);
         $transaction->setData('next_check_at', 0);
         $this->repository->save($transaction);
     }
 
-    /** @param mixed ...$arguments */
-    private function t(string $text, ...$arguments): string
+    /**
+     * @param mixed ...$arguments
+     * @param string $text
+     * @return string
+     */
+    private function t($text, ...$arguments)
     {
-        return (string) __($text, ...$arguments);
+        $text = (string) $text;
+        return (string) call_user_func_array('__', array_merge([$text], $arguments));
     }
 }

@@ -1,4 +1,4 @@
-# Test bench of the version_2.3 package: Magento 2.3.7-p4 (PHP 7.4) and 2.3.0 (PHP 7.2) with a mock
+# Test bench of the version_2.0 package: Magento 2.2.11 (PHP 7.1) and 2.0.18 (PHP 5.6) with a mock
 # of CMI (payment page + XML API over HTTPS). See tests/e2e/README.md.
 name: cmi-magento-e2e
 
@@ -9,9 +9,9 @@ x-magento: &magento
     CMI_BENCH: "1"
 
 services:
-  # MySQL 5.7, supported by every Magento 2.3 release.
-  mysql57:
-    image: mysql:5.7
+  # MySQL 5.6, supported by every Magento 2.0 to 2.2 release.
+  mysql56:
+    image: mysql:5.6
     environment:
       MYSQL_ROOT_PASSWORD: root
     volumes:
@@ -21,39 +21,37 @@ services:
       interval: 5s
       retries: 40
 
-  m237:
+  m2211:
     <<: *magento
     build:
       context: .
       args:
-        PHP_VERSION: "7.4"
-        MAGENTO_VERSION: "2.3.7-p4"
+        PHP_VERSION: "7.1"
+        MAGENTO_VERSION: "2.2.11"
         COMPOSER_FLAGS: "--no-plugins"
-    image: cmi-bench/magento:2.3.7-p4
+        COMPOSER_PREPARE: "php /usr/local/bin/lock-plugins.php composer.lock"
+    image: cmi-bench/magento:2.2.11
     depends_on:
-      mysql57:
+      mysql56:
         condition: service_healthy
     ports:
-      - "8095:80"
+      - "8097:80"
 
-  m230:
+  m2018:
     <<: *magento
     build:
       context: .
       args:
-        PHP_VERSION: "7.2"
-        MAGENTO_VERSION: "2.3.0"
+        PHP_VERSION: "5.6"
+        MAGENTO_VERSION: "2.0.18"
         COMPOSER_FLAGS: "--no-plugins"
-        COMPOSER_PREPARE: >-
-          composer require --no-update magento/magento-composer-installer:^0.2
-          && composer update magento/magento-composer-installer composer/composer
-          --with-dependencies --no-security-blocking --no-install --no-interaction --no-progress --no-plugins
-    image: cmi-bench/magento:2.3.0
+        COMPOSER_PREPARE: "php /usr/local/bin/lock-plugins.php composer.lock"
+    image: cmi-bench/magento:2.0.18
     depends_on:
-      mysql57:
+      mysql56:
         condition: service_healthy
     ports:
-      - "8096:80"
+      - "8098:80"
 
   # Mock of CMI: payment page (/fim/est3Dgate) and XML API (/fim/api), plain HTTP inside.
   cmi-app:
@@ -73,7 +71,7 @@ services:
       CMI_API_PASSWORD: apipass
       # The shops as seen from inside the network (callbacks).
       # (m249 is the 2.4.9 shop of the version_2.4 bench, kept for manual tests when it runs.)
-      SHOP_HOSTS: "localhost:8095=m237:80,localhost:8096=m230:80,localhost:8091=m249:80"
+      SHOP_HOSTS: "localhost:8097=m2211:80,localhost:8098=m2018:80,localhost:8091=m249:80"
 
   # HTTPS in front of the mock (the module only calls an https:// API).
   cmi:

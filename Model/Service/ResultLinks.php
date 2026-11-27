@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -29,33 +27,60 @@ class ResultLinks
         $this->url = $url;
     }
 
-    public function key(Order $order): string
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @return string
+     */
+    public function key(Order $order)
     {
         return substr(hash_hmac('sha256', 'cmi|' . (string) $order->getIncrementId(), (string) $order->getProtectCode()), 0, 40);
     }
 
-    public function isValidKey(Order $order, string $key): bool
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @param string $key
+     * @return bool
+     */
+    public function isValidKey(Order $order, $key)
     {
         return (string) $order->getProtectCode() !== '' && $key !== '' && hash_equals($this->key($order), $key);
     }
 
-    public function resultUrl(Order $order, string $outcome = ''): string
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @param string $outcome
+     * @return string
+     */
+    public function resultUrl(Order $order, $outcome = '')
     {
         return $this->link('cmi/payment/result', $order, $outcome !== '' ? ['outcome' => $outcome] : []);
     }
 
-    public function cancelUrl(Order $order): string
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @return string
+     */
+    public function cancelUrl(Order $order)
     {
         return $this->link('cmi/payment/cancel', $order);
     }
 
-    public function retryUrl(Order $order): string
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @return string
+     */
+    public function retryUrl(Order $order)
     {
         return $this->link('cmi/payment/retry', $order);
     }
 
-    private function link(string $route, Order $order, array $extra = []): string
+    /**
+     * @param string $route
+     * @return string
+     */
+    private function link($route, Order $order, array $extra = [])
     {
+        $route = (string) $route;
         $this->url->setScope((int) $order->getStoreId());
 
         return $this->url->getUrl($route, [

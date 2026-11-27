@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -9,12 +7,11 @@ declare(strict_types=1);
  * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  */
 
-namespace CMI\Payment\Setup\Patch\Data;
+namespace CMI\Payment\Setup\Data;
 
 use CMI\Payment\Model\Config\Settings;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Setup\ModuleDataSetupInterface;
-use Magento\Framework\Setup\Patch\DataPatchInterface;
 
 /**
  * Moves the settings of version 1.x (module cmi_cmiecom) to the new ones, for every scope
@@ -22,9 +19,9 @@ use Magento\Framework\Setup\Patch\DataPatchInterface;
  * under payment/cmiecom/ already. The secrets, saved in plain text by 1.x, are encrypted, and
  * the settings 2.0 no longer uses are removed.
  */
-class MigrateLegacySettings implements DataPatchInterface
+class MigrateLegacySettings
 {
-    private const RENAMED = [
+    const RENAMED = [
         'ClientId' => 'client_id',
         'Secretkey' => 'store_key',
         'Actionslk' => 'gateway_url',
@@ -35,38 +32,39 @@ class MigrateLegacySettings implements DataPatchInterface
     ];
 
     /** Settings of 1.x that 2.0 no longer has. */
-    private const REMOVED = ['callback_mode', 'cardholder_authentication', 'mantener_carrito', 'facturar', 'tipo_transaccion', 'currency', 'debug', 'model'];
+    const REMOVED = ['callback_mode', 'cardholder_authentication', 'mantener_carrito', 'facturar', 'tipo_transaccion', 'currency', 'debug', 'model'];
 
-    private const SECRETS = ['store_key', 'api_password'];
+    const SECRETS = ['store_key', 'api_password'];
 
-    /** @var ModuleDataSetupInterface */
-    private $setup;
     /** @var EncryptorInterface */
     private $encryptor;
 
-    public function __construct(ModuleDataSetupInterface $setup, EncryptorInterface $encryptor)
+    public function __construct(EncryptorInterface $encryptor)
     {
-        $this->setup = $setup;
         $this->encryptor = $encryptor;
     }
 
-    public function apply()
+    /**
+     * @param \Magento\Framework\Setup\ModuleDataSetupInterface $setup
+     * @return void
+     */
+    public function apply(ModuleDataSetupInterface $setup)
     {
-        $db = $this->setup->getConnection();
-        $table = $this->setup->getTable('core_config_data');
+        $db = $setup->getConnection();
+        $table = $setup->getTable('core_config_data');
         $rows = $db->fetchAll($db->select()->from($table)->where('path LIKE ?', Settings::PATH . '%'));
         $scopes = [];
         foreach ($rows as $row) {
             $field = substr((string) $row['path'], strlen(Settings::PATH));
             $scopes[$row['scope'] . '|' . $row['scope_id']][$field] = $row;
         }
-        if (!array_filter($scopes, static function (array $fields): bool {
+        if (!array_filter($scopes, static function (array $fields) {
             return (bool) array_intersect_key($fields, self::RENAMED + array_flip(self::REMOVED));
         })) {
-            return $this; // A new installation, or already migrated.
+            return; // A new installation, or already migrated.
         }
 
-        $processingStatuses = $this->processingStatuses();
+        $processingStatuses = $this->processingStatuses($setup);
         $legacyFields = array_merge(array_keys(self::RENAMED), self::REMOVED);
         foreach ($scopes as $fields) {
             $first = reset($fields);
@@ -102,7 +100,7 @@ class MigrateLegacySettings implements DataPatchInterface
                 // Another address than CMI's: keep the production platform, as 1.x had no test mode.
                 $values['environment'] = Settings::ENV_PRODUCTION;
             }
-            if (!isset($fields['kit']) && ($values['api_username'] ?? '') !== '' && ($values['api_password'] ?? '') !== '') {
+            if (!isset($fields['kit']) && (isset($values['api_username']) ? $values['api_username'] : '') !== '' && (isset($values['api_password']) ? $values['api_password'] : '') !== '') {
                 // Shops that had the API credentials start with the Complete Kit.
                 $values['kit'] = Settings::KIT_COMPLETE;
             }
@@ -129,27 +127,15 @@ class MigrateLegacySettings implements DataPatchInterface
         if (!$default) {
             $db->insert($table, ['scope' => 'default', 'scope_id' => 0, 'path' => Settings::PATH . 'environment', 'value' => Settings::ENV_PRODUCTION]);
         }
-
-        return $this;
     }
 
     /** @return string[] */
-    private function processingStatuses(): array
+    private function processingStatuses(ModuleDataSetupInterface $setup)
     {
-        $db = $this->setup->getConnection();
+        $db = $setup->getConnection();
 
         return array_map('strval', $db->fetchCol(
-            $db->select()->from($this->setup->getTable('sales_order_status_state'), ['status'])->where('state = ?', 'processing')
+            $db->select()->from($setup->getTable('sales_order_status_state'), ['status'])->where('state = ?', 'processing')
         ));
-    }
-
-    public static function getDependencies()
-    {
-        return [InstallOrderStatuses::class];
-    }
-
-    public function getAliases()
-    {
-        return [];
     }
 }

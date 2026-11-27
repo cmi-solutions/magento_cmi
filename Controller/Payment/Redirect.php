@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -18,14 +16,13 @@ use CMI\Payment\Model\Service\ResultLinks;
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
-use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
 
 /**
  * After Place Order: sends the customer to CMI's payment page with the order just placed.
  */
-class Redirect extends Action implements HttpGetActionInterface
+class Redirect extends Action
 {
     /** @var CheckoutSession */
     private $checkoutSession;
@@ -42,7 +39,6 @@ class Redirect extends Action implements HttpGetActionInterface
         Context $context,
         CheckoutSession $checkoutSession,
         PaymentStarter $starter,
-        ResultFactory $resultFactory,
         RawPage $rawPage,
         ResultLinks $links,
         Log $log
@@ -50,13 +46,15 @@ class Redirect extends Action implements HttpGetActionInterface
         parent::__construct($context);
         $this->checkoutSession = $checkoutSession;
         $this->starter = $starter;
-        $this->resultFactory = $resultFactory;
         $this->rawPage = $rawPage;
         $this->links = $links;
         $this->log = $log;
     }
 
-    public function execute(): ResultInterface
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
     {
         $order = $this->checkoutSession->getLastRealOrder();
         if (!$order || !$order->getId()) {

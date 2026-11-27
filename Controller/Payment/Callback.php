@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -16,19 +14,16 @@ use CMI\Payment\Model\Log;
 use CMI\Payment\Model\Service\CallbackHandler;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
-use Magento\Framework\App\Action\HttpPostActionInterface;
-use Magento\Framework\App\CsrfAwareActionInterface;
 use Magento\Framework\App\Request\Http;
-use Magento\Framework\App\Request\InvalidRequestException;
-use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\Exception\NotFoundException;
 
 /**
  * Server-to-server callback (callbackUrl): CMI posts the payment result here and reads the
  * answer: ACTION=POSTAUTH captures the payment, APPROVED keeps it pre-authorized.
  * Authenticated by CMI's signature (store key), not by Magento's form key.
  */
-class Callback extends Action implements HttpPostActionInterface, CsrfAwareActionInterface
+class Callback extends Action
 {
     /** @var Http */
     private $request;
@@ -48,26 +43,26 @@ class Callback extends Action implements HttpPostActionInterface, CsrfAwareActio
         $this->log = $log;
     }
 
-    public function execute(): ResultInterface
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
     {
+        // Magento 2.0 to 2.2 do not restrict actions to an HTTP method.
+        if (!$this->getRequest()->isPost()) {
+            throw new NotFoundException(__('Page not found.'));
+        }
         try {
             $result = $this->handler->handle((array) $this->request->getPostValue(), true);
         } catch (\Throwable $e) {
             $this->log->error('CMI callback failed: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
 
             return $this->rawPage->text('ERROR', 500);
+        } catch (\Exception $e) {
+            $this->log->error('CMI callback failed: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+            return $this->rawPage->text('ERROR', 500);
         }
 
         return $this->rawPage->text($result['answer'], $result['valid'] ? 200 : 400);
-    }
-
-    public function createCsrfValidationException(RequestInterface $request): ?InvalidRequestException
-    {
-        return null;
-    }
-
-    public function validateForCsrf(RequestInterface $request): ?bool
-    {
-        return true;
     }
 }

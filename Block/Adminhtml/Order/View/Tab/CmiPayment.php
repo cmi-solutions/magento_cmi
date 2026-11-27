@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -68,24 +66,33 @@ class CmiPayment extends Template implements TabInterface
         $this->states = $states;
     }
 
-    public function getOrder(): ?Order
+    /**
+     * @return \Magento\Sales\Model\Order|null
+     */
+    public function getOrder()
     {
         $order = $this->registry->registry('current_order');
 
         return $order instanceof Order ? $order : null;
     }
 
-    public function getTransaction(): ?Transaction
+    /**
+     * @return \CMI\Payment\Model\Transaction|null
+     */
+    public function getTransaction()
     {
         if ($this->transaction === false) {
             $order = $this->getOrder();
-            $this->transaction = $order ? ($this->repository->findByOrderId((int) $order->getId()) ?? $this->legacy->forOrder($order)) : null;
+            $this->transaction = $order ? ($this->repository->findByOrderId((int) $order->getId()) !== null ? $this->repository->findByOrderId((int) $order->getId()) : $this->legacy->forOrder($order)) : null;
         }
 
         return $this->transaction ?: null;
     }
 
-    public function isCmiOrder(): bool
+    /**
+     * @return bool
+     */
+    public function isCmiOrder()
     {
         $order = $this->getOrder();
 
@@ -93,7 +100,7 @@ class CmiPayment extends Template implements TabInterface
     }
 
     /** @return array<string, mixed> what the template shows */
-    public function getPanel(): array
+    public function getPanel()
     {
         $order = $this->getOrder();
         $transaction = $this->getTransaction();
@@ -116,8 +123,8 @@ class CmiPayment extends Template implements TabInterface
             'charged' => $transaction->hasKnownAmount() ? CmiProtocol::formatAmount($balance['total']) . ' ' . $transaction->text('currency_iso') : (string) __('not recorded (order paid with version 1.x)'),
             'converted' => $transaction->isConverted() ? CmiProtocol::formatAmount($transaction->number('amount_order')) . ' ' . $transaction->text('order_currency') : '',
             'refunded' => $balance['refunded'] > 0 ? CmiProtocol::formatAmount($balance['refunded']) . ' ' . $transaction->text('currency_iso') : '',
-            'trans_id' => (string) ($last['TransId'] ?? ''),
-            'auth_code' => (string) ($last['AuthCode'] ?? ''),
+            'trans_id' => (string) (isset($last['TransId']) ? $last['TransId'] : ''),
+            'auth_code' => (string) (isset($last['AuthCode']) ? $last['AuthCode'] : ''),
             'card' => $transaction->cardLastDigits() !== '' ? trim($transaction->cardBrand() . ' **** ' . $transaction->cardLastDigits()) : '',
             'api' => $api,
             'preauth_days' => $state === PaymentState::PRE_CONFIRMATION_REQUIRED ? $this->manager->preauthWarningDays($transaction, false) : 0,
@@ -129,8 +136,17 @@ class CmiPayment extends Template implements TabInterface
         ];
     }
 
-    private function hint(string $state, bool $api, bool $openAuthorization): string
+    /**
+     * @param string $state
+     * @param bool $api
+     * @param bool $openAuthorization
+     * @return string
+     */
+    private function hint($state, $api, $openAuthorization)
     {
+        $state = (string) $state;
+        $api = (bool) $api;
+        $openAuthorization = (bool) $openAuthorization;
         if (!$api) {
             return (string) __('CMI Standard Kit: confirm, void and refund payments in the CMI back office, then record them in Magento (invoice with Capture Offline, Cancel, credit memo with Refund Offline). The Complete Kit does it from here.');
         }
@@ -144,7 +160,10 @@ class CmiPayment extends Template implements TabInterface
         return '';
     }
 
-    public function canCheck(): bool
+    /**
+     * @return bool
+     */
+    public function canCheck()
     {
         $order = $this->getOrder();
 

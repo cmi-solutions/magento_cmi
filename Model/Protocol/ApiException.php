@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -17,14 +15,24 @@ class ApiException extends \RuntimeException
     /** @var string */
     private $reason;
 
-    public function __construct(string $reason, string $message)
+    /**
+     * @param string $reason
+     * @param string $message
+     */
+    public function __construct($reason, $message)
     {
+        $reason = (string) $reason;
+        $message = (string) $message;
         parent::__construct($message);
         $this->reason = $reason;
     }
 
-    /** Short machine-readable reason, e.g. "not_configured", "http_error", "html_response". */
-    public function getReason(): string
+    /**
+     * Short machine-readable reason, e.g. "not_configured", "http_error", "html_response".
+     *
+     * @return string
+     */
+    public function getReason()
     {
         return $this->reason;
     }

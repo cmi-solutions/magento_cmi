@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -45,8 +43,11 @@ class PendingChecker
         $this->orders = $orders;
     }
 
-    /** @return int number of orders checked */
-    public function runDue(int $limit = 20): int
+    /**
+     * @return int number of orders checked
+     * @param int $limit
+     */
+    public function runDue($limit = 20)
     {
         $checked = 0;
         foreach ($this->repository->findDueChecks(time(), $limit) as $transaction) {
@@ -58,7 +59,11 @@ class PendingChecker
         return $checked;
     }
 
-    public function check(Transaction $transaction): bool
+    /**
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return bool
+     */
+    public function check(Transaction $transaction)
     {
         if (!$this->settings->isApiEnabled($transaction->getStoreId())) {
             $transaction->setData('next_check_at', 0);
@@ -125,8 +130,9 @@ class PendingChecker
     /**
      * A payment recorded as captured from CMI's callback: make sure CMI captured it. When it
      * did not, the order (already invoiced) is put on hold so that it is not shipped unpaid.
+     * @return bool
      */
-    private function checkCapture(Transaction $transaction, \Magento\Sales\Model\Order $order): bool
+    private function checkCapture(Transaction $transaction, \Magento\Sales\Model\Order $order)
     {
         $checksDone = $transaction->integer('pending_checks') + 1;
         $delay = PaymentState::pendingCheckDelay($checksDone);
@@ -144,8 +150,13 @@ class PendingChecker
         return true;
     }
 
-    private function cancelUnpaid(Transaction $transaction, string $message): void
+    /**
+     * @return void
+     * @param string $message
+     */
+    private function cancelUnpaid(Transaction $transaction, $message)
     {
+        $message = (string) $message;
         $order = $this->orders->orderOf($transaction);
         if (!$order || !$this->orders->isAwaiting($order)) {
             return;

@@ -6,9 +6,9 @@
  */
 define([
     'Magento_Checkout/js/view/payment/default',
-    'Magento_Checkout/js/action/redirect-on-success',
+    'Magento_Checkout/js/model/full-screen-loader',
     'mage/url'
-], function (Component, redirectOnSuccessAction, url) {
+], function (Component, fullScreenLoader, url) {
     'use strict';
 
     return Component.extend({
@@ -40,8 +40,9 @@ define([
         },
 
         afterPlaceOrder: function () {
-            redirectOnSuccessAction.redirectUrl = this.cmiConfig().redirectUrl || url.build('cmi/payment/redirect');
-            redirectOnSuccessAction.execute();
+            // CMI's payment form (Magento 2.0 has no Magento_Checkout/js/action/redirect-on-success).
+            fullScreenLoader.startLoader();
+            window.location.replace(this.cmiConfig().redirectUrl || url.build('cmi/payment/redirect'));
         }
     });
 });

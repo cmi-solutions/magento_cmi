@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -18,7 +16,7 @@ namespace CMI\Payment\Model\Protocol;
  */
 class CmiProtocol
 {
-    public const OID_MAX_LENGTH = 64;
+    const OID_MAX_LENGTH = 64;
 
     /**
      * Signature of the payment form sent to CMI (hashAlgorithm "ver3"), as in CMI's PHP example:
@@ -26,14 +24,16 @@ class CmiProtocol
      * "encoding" left out, the store key appended, SHA-512, base64.
      *
      * @param array<string, scalar> $fields
+     * @param string $storeKey
+     * @return string
      */
-    public static function requestHash(array $fields, string $storeKey): string
+    public static function requestHash(array $fields, $storeKey)
     {
         // Explicit flags: PHP 8.1 changed html_entity_decode()'s defaults, and the signature
         // must be the same on every PHP version (these are the PHP 8.1+ defaults).
         $flags = ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401;
 
-        return self::hash($fields, $storeKey, static function ($value) use ($flags): string {
+        return self::hash($fields, $storeKey, static function ($value) use ($flags) {
             return trim(html_entity_decode(html_entity_decode((string) $value, $flags, 'UTF-8'), $flags, 'UTF-8'));
         });
     }
@@ -41,8 +41,12 @@ class CmiProtocol
     /**
      * Whether the amount CMI approved is the amount sent. A payment started with version 1.x
      * may have been converted with slightly different rounding: 1% tolerance for those.
+     * @param float $approved
+     * @param float $sent
+     * @param bool $legacy
+     * @return bool
      */
-    public static function amountMatches(float $approved, float $sent, bool $legacy = false): bool
+    public static function amountMatches($approved, $sent, $legacy = false)
     {
         if ($sent <= 0) {
             return false;
@@ -57,10 +61,12 @@ class CmiProtocol
      * one trailing line break removed and HTML entities decoded, nothing trimmed.
      *
      * @param array<string, scalar> $fields every POST field received
+     * @param string $storeKey
+     * @return string
      */
-    public static function callbackHash(array $fields, string $storeKey): string
+    public static function callbackHash(array $fields, $storeKey)
     {
-        return self::hash(self::signedValues($fields), $storeKey, static function ($value): string {
+        return self::hash(self::signedValues($fields), $storeKey, static function ($value) {
             return (string) $value;
         });
     }
@@ -74,7 +80,7 @@ class CmiProtocol
      *
      * @return array<string, string>
      */
-    public static function signedValues(array $fields): array
+    public static function signedValues(array $fields)
     {
         $values = [];
         foreach ($fields as $name => $value) {
@@ -84,14 +90,25 @@ class CmiProtocol
         return $values;
     }
 
-    /** Whether a received OrderId is well-formed: letters, digits, "-" and "_", 64 at most. */
-    public static function isWellFormedOid(string $oid): bool
+    /**
+     * Whether a received OrderId is well-formed: letters, digits, "-" and "_", 64 at most.
+     *
+     * @param string $oid
+     * @return bool
+     */
+    public static function isWellFormedOid($oid)
     {
         return (bool) preg_match('/^[A-Za-z0-9_-]{1,' . self::OID_MAX_LENGTH . '}$/', $oid);
     }
 
-    /** Whether a received signature matches, compared in constant time. */
-    public static function isValidCallback(array $fields, string $storeKey): bool
+    /**
+     * Whether a received signature matches, compared in constant time.
+     *
+     * @param mixed[] $fields
+     * @param string $storeKey
+     * @return bool
+     */
+    public static function isValidCallback(array $fields, $storeKey)
     {
         $received = '';
         foreach ($fields as $name => $value) {
@@ -106,8 +123,13 @@ class CmiProtocol
         return hash_equals(self::callbackHash($fields, $storeKey), $received);
     }
 
-    private static function hash(array $fields, string $storeKey, callable $prepare): string
+    /**
+     * @param string $storeKey
+     * @return string
+     */
+    private static function hash(array $fields, $storeKey, callable $prepare)
     {
+        $storeKey = (string) $storeKey;
         $names = array_map('strval', array_keys($fields));
         natcasesort($names);
         $plain = '';
@@ -122,16 +144,23 @@ class CmiProtocol
         return base64_encode((string) pack('H*', hash('sha512', $plain)));
     }
 
-    private static function escape(string $value): string
+    /**
+     * @param string $value
+     * @return string
+     */
+    private static function escape($value)
     {
+        $value = (string) $value;
         return str_replace('|', '\\|', str_replace('\\', '\\\\', $value));
     }
 
     /**
      * Remove accents and keep only [a-zA-Z0-9_ -], as CMI's PHP example does for names and
      * addresses. Text without Latin letters (for example Arabic) comes out empty.
+     * @param string $text
+     * @return string
      */
-    public static function withoutAccents(string $text): string
+    public static function withoutAccents($text)
     {
         $text = htmlentities($text, ENT_NOQUOTES, 'UTF-8');
         $text = (string) preg_replace('#&([A-Za-z])(?:acute|cedil|caron|circ|grave|orn|ring|slash|th|tilde|uml);#', '\1', $text);
@@ -142,8 +171,13 @@ class CmiProtocol
         return trim((string) preg_replace('/\s+/', ' ', $text));
     }
 
-    /** Phone number for CMI: digits, spaces and a leading "+" kept. */
-    public static function cleanPhone(string $phone): string
+    /**
+     * Phone number for CMI: digits, spaces and a leading "+" kept.
+     *
+     * @param string $phone
+     * @return string
+     */
+    public static function cleanPhone($phone)
     {
         $phone = trim($phone);
         $plus = strpos($phone, '+') === 0 ? '+' : '';
@@ -151,14 +185,24 @@ class CmiProtocol
         return $plus . trim((string) preg_replace('/[^0-9 ]/', '', $phone));
     }
 
-    /** Whether a customer name still has Latin letters once cleaned for CMI. */
-    public static function hasLatinName(string $name): bool
+    /**
+     * Whether a customer name still has Latin letters once cleaned for CMI.
+     *
+     * @param string $name
+     * @return bool
+     */
+    public static function hasLatinName($name)
     {
         return trim(self::withoutAccents($name), ' -_') !== '';
     }
 
-    /** An order identifier CMI accepts: letters, digits, "-" and "_", 64 characters at most. */
-    public static function sanitizeOid(string $rawOid): string
+    /**
+     * An order identifier CMI accepts: letters, digits, "-" and "_", 64 characters at most.
+     *
+     * @param string $rawOid
+     * @return string
+     */
+    public static function sanitizeOid($rawOid)
     {
         return substr((string) preg_replace('/[^a-zA-Z0-9_-]/', '', self::withoutAccents($rawOid)), 0, self::OID_MAX_LENGTH);
     }
@@ -171,10 +215,15 @@ class CmiProtocol
      * @param string|null $currency ISO 4217 numeric code, for Credit ("504")
      *
      * @return string|null the XML, or null for an unknown type
+     * @param string $username
+     * @param string $password
+     * @param string $clientId
+     * @param string $orderId
      */
-    public static function xmlRequest(string $type, string $username, string $password, string $clientId, string $orderId, ?string $total = null, ?string $currency = null): ?string
+    public static function xmlRequest($type, $username, $password, $clientId, $orderId, $total = null, $currency = null)
     {
-        $e = static function (string $value): string {
+        $e = static function ($value) {
+            $value = (string) $value;
             return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
         };
         $head = '<?xml version="1.0" encoding="UTF-8"?><CC5Request>'
@@ -203,8 +252,13 @@ class CmiProtocol
         return null;
     }
 
-    /** Amount as CMI expects it: two decimals, dot separator, no thousands separator. */
-    public static function formatAmount(float $amount): string
+    /**
+     * Amount as CMI expects it: two decimals, dot separator, no thousands separator.
+     *
+     * @param float $amount
+     * @return string
+     */
+    public static function formatAmount($amount)
     {
         return number_format(round($amount, 2), 2, '.', '');
     }

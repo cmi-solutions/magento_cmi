@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -47,8 +45,14 @@ class PaymentStarter
         $this->assets = $assets;
     }
 
-    /** Whether the order may (still) be paid with CMI. */
-    public function canPay(Order $order, ?Transaction $transaction): bool
+    /**
+     * Whether the order may (still) be paid with CMI.
+     *
+     * @param \Magento\Sales\Model\Order $order
+     * @param \CMI\Payment\Model\Transaction|null $transaction
+     * @return bool
+     */
+    public function canPay(Order $order, $transaction)
     {
         return $order->getPayment() && $order->getPayment()->getMethod() === Settings::METHOD_CODE
             && $this->orders->isAwaiting($order) && !$this->orders->isPaid($order)
@@ -59,8 +63,10 @@ class PaymentStarter
      * The page that posts the signed form to CMI, or null when the order cannot be paid.
      *
      * @param bool $newAttempt a new attempt ("Pay again"): the checks restart
+     * @param \Magento\Sales\Model\Order $order
+     * @return string|null
      */
-    public function page(Order $order, bool $newAttempt): ?string
+    public function page(Order $order, $newAttempt)
     {
         $transaction = $this->repository->findByOrderId((int) $order->getId());
         if (!$this->canPay($order, $transaction)) {
@@ -76,12 +82,19 @@ class PaymentStarter
         return $this->render($this->paymentRequest->gatewayUrl($order), $this->paymentRequest->formFields($transaction, $order), (string) $order->getOrderCurrencyCode());
     }
 
-    /** @param array<string, string> $fields */
-    private function render(string $action, array $fields, string $currency): string
+    /**
+     * @param array<string, string> $fields
+     * @param string $action
+     * @param string $currency
+     * @return string
+     */
+    private function render($action, array $fields, $currency)
     {
+        $action = (string) $action;
+        $currency = (string) $currency;
         $inputs = '';
         foreach ($fields as $name => $value) {
-            $inputs .= '<input type="hidden" name="' . $this->escaper->escapeHtmlAttr($name) . '" value="' . $this->escaper->escapeHtmlAttr($value) . '">' . "\n";
+            $inputs .= '<input type="hidden" name="' . self::attribute((string) $name) . '" value="' . self::attribute((string) $value) . '">' . "\n";
         }
         $script = $this->assets->getUrlWithParams('CMI_Payment::js/redirect.js', ['_secure' => true, 'area' => 'frontend']);
         $title = $this->escaper->escapeHtml((string) __('Redirecting to CMI\'s secure payment page'));
@@ -93,9 +106,22 @@ class PaymentStarter
             . '<style>body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:520px;margin:15vh auto;padding:0 20px;text-align:center;color:#333}'
             . 'button{margin-top:16px;padding:10px 20px;font-size:16px;cursor:pointer}</style></head><body>'
             . '<p>' . $wait . '</p>'
-            . '<form id="cmi-payment-form" method="post" action="' . $this->escaper->escapeHtmlAttr($action) . '">' . $inputs
+            . '<form id="cmi-payment-form" method="post" action="' . self::attribute($action) . '">' . $inputs
             . '<button type="submit">' . $button . '</button></form>'
-            . '<script src="' . $this->escaper->escapeHtmlAttr($script) . '"></script>'
+            . '<script src="' . self::attribute($script) . '"></script>'
             . '</body></html>';
+    }
+
+    /**
+     * An HTML attribute value that the browser decodes back to exactly $value (the signed fields
+     * must reach CMI unchanged). Magento 2.0 and 2.1 have no Escaper::escapeHtmlAttr(), and their
+     * escapeHtml() leaves existing entities such as "&amp;" as they are.
+     * @param string $value
+     * @return string
+     */
+    private static function attribute($value)
+    {
+        $value = (string) $value;
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }

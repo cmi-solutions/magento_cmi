@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -16,7 +14,10 @@ use Magento\Framework\Data\OptionSourceInterface;
 /** Language of CMI's payment page. */
 class PaymentLanguage implements OptionSourceInterface
 {
-    public function toOptionArray(): array
+    /**
+     * @return mixed[]
+     */
+    public function toOptionArray()
     {
         return [
             ['value' => 'auto', 'label' => __('Language of the store')],

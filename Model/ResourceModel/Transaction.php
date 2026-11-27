@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -16,8 +14,8 @@ use Magento\Framework\Model\ResourceModel\Db\AbstractDb;
 
 class Transaction extends AbstractDb
 {
-    public const TABLE = 'cmi_transaction';
-    public const LOG_TABLE = 'cmi_transaction_log';
+    const TABLE = 'cmi_transaction';
+    const LOG_TABLE = 'cmi_transaction_log';
 
     protected function _construct()
     {
@@ -27,6 +25,7 @@ class Transaction extends AbstractDb
     /**
      * lock_until is left out on purpose: only TransactionRepository's atomic queries write it,
      * so saving a transaction never takes or releases another request's lock.
+     * @param \Magento\Framework\Model\AbstractModel $object
      */
     protected function _prepareDataForSave(AbstractModel $object)
     {

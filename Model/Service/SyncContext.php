@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -29,6 +27,7 @@ class SyncContext
      * @param callable(): T $operation
      *
      * @return T
+     * @param mixed[] $answer
      */
     public function offline(array $answer, callable $operation)
     {
@@ -43,13 +42,16 @@ class SyncContext
         }
     }
 
-    public function isOffline(): bool
+    /**
+     * @return bool
+     */
+    public function isOffline()
     {
         return $this->depth > 0;
     }
 
     /** @return array<string, mixed> */
-    public function answer(): array
+    public function answer()
     {
         return $this->answer;
     }

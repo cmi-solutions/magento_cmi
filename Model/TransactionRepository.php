@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -19,12 +17,12 @@ use Magento\Framework\App\ResourceConnection;
  */
 class TransactionRepository
 {
-    public const LOG_INFO = 'info';
-    public const LOG_WARNING = 'warning';
-    public const LOG_ERROR = 'error';
+    const LOG_INFO = 'info';
+    const LOG_WARNING = 'warning';
+    const LOG_ERROR = 'error';
 
     /** How long an operation may hold a payment before the lock is considered stale. */
-    private const LOCK_SECONDS = 120;
+    const LOCK_SECONDS = 120;
 
     /** @var TransactionFactory */
     private $factory;
@@ -40,12 +38,19 @@ class TransactionRepository
         $this->connection = $connection;
     }
 
-    public function create(): Transaction
+    /**
+     * @return \CMI\Payment\Model\Transaction
+     */
+    public function create()
     {
         return $this->factory->create();
     }
 
-    public function findByOid(string $oid): ?Transaction
+    /**
+     * @param string $oid
+     * @return \CMI\Payment\Model\Transaction|null
+     */
+    public function findByOid($oid)
     {
         if ($oid === '') {
             return null;
@@ -58,7 +63,11 @@ class TransactionRepository
         return $this->load($id);
     }
 
-    public function findByOrderId(int $orderId): ?Transaction
+    /**
+     * @param int $orderId
+     * @return \CMI\Payment\Model\Transaction|null
+     */
+    public function findByOrderId($orderId)
     {
         if ($orderId <= 0) {
             return null;
@@ -69,8 +78,12 @@ class TransactionRepository
         return $this->load($id);
     }
 
-    /** @return Transaction[] payments whose automatic status check is due */
-    public function findDueChecks(int $now, int $limit): array
+    /**
+     * @return Transaction[] payments whose automatic status check is due
+     * @param int $now
+     * @param int $limit
+     */
+    public function findDueChecks($now, $limit)
     {
         $db = $this->connection->getConnection('sales');
         $ids = $db->fetchCol(
@@ -92,8 +105,10 @@ class TransactionRepository
     /**
      * Hold a payment for one operation. Atomic: only one request holds it at a time, so a
      * callback, a customer's return and a merchant action never act on it together.
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return bool
      */
-    public function acquireLock(Transaction $transaction): bool
+    public function acquireLock(Transaction $transaction)
     {
         $now = time();
         $db = $this->connection->getConnection('sales');
@@ -106,8 +121,14 @@ class TransactionRepository
         return $updated === 1;
     }
 
-    /** Wait (up to $seconds) for a payment held by another request. */
-    public function acquireLockWaiting(Transaction $transaction, int $seconds): bool
+    /**
+     * Wait (up to $seconds) for a payment held by another request.
+     *
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param int $seconds
+     * @return bool
+     */
+    public function acquireLockWaiting(Transaction $transaction, $seconds)
     {
         $deadline = microtime(true) + $seconds;
         do {
@@ -120,18 +141,31 @@ class TransactionRepository
         return false;
     }
 
-    public function releaseLock(Transaction $transaction): void
+    /**
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return void
+     */
+    public function releaseLock(Transaction $transaction)
     {
         $this->connection->getConnection('sales')->update($this->table(), ['lock_until' => 0], ['entity_id = ?' => (int) $transaction->getId()]);
     }
 
-    /** Reload a payment's values written by another request. */
-    public function refresh(Transaction $transaction): Transaction
+    /**
+     * Reload a payment's values written by another request.
+     *
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return \CMI\Payment\Model\Transaction
+     */
+    public function refresh(Transaction $transaction)
     {
-        return $this->load((int) $transaction->getId()) ?? $transaction;
+        return $this->load((int) $transaction->getId()) !== null ? $this->load((int) $transaction->getId()) : $transaction;
     }
 
-    public function save(Transaction $transaction): void
+    /**
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @return void
+     */
+    public function save(Transaction $transaction)
     {
         $this->resource->save($transaction);
         // The orders grid shows the CMI OrderId and state (also kept in line by the grid's join).
@@ -142,7 +176,13 @@ class TransactionRepository
         );
     }
 
-    public function log(Transaction $transaction, string $level, string $message): void
+    /**
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param string $level
+     * @param string $message
+     * @return void
+     */
+    public function log(Transaction $transaction, $level, $message)
     {
         if (!$transaction->getId()) {
             return;
@@ -154,8 +194,12 @@ class TransactionRepository
         ]);
     }
 
-    /** @return array<int, array{level: string, message: string, created_at: string}> newest first */
-    public function logs(Transaction $transaction, int $limit = 50): array
+    /**
+     * @return array<int, array{level: string, message: string, created_at: string}> newest first
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param int $limit
+     */
+    public function logs(Transaction $transaction, $limit = 50)
     {
         $db = $this->connection->getConnection('sales');
 
@@ -166,8 +210,13 @@ class TransactionRepository
         );
     }
 
-    private function load(int $id): ?Transaction
+    /**
+     * @return \CMI\Payment\Model\Transaction|null
+     * @param int $id
+     */
+    private function load($id)
     {
+        $id = (int) $id;
         if ($id <= 0) {
             return null;
         }
@@ -177,7 +226,10 @@ class TransactionRepository
         return $transaction->getId() ? $transaction : null;
     }
 
-    private function table(): string
+    /**
+     * @return string
+     */
+    private function table()
     {
         return $this->connection->getTableName(TransactionResource::TABLE, 'sales');
     }

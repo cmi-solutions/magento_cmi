@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -23,7 +21,7 @@ use Magento\Framework\Exception\ValidatorException;
  */
 class HttpsUrl extends Value
 {
-    public const ALLOW_CUSTOM_HOSTS = 'payment/cmiecom/allow_custom_hosts';
+    const ALLOW_CUSTOM_HOSTS = 'payment/cmiecom/allow_custom_hosts';
 
     public function beforeSave()
     {
@@ -41,7 +39,11 @@ class HttpsUrl extends Value
         return parent::beforeSave();
     }
 
-    public static function isCmiHost(string $host): bool
+    /**
+     * @param string $host
+     * @return bool
+     */
+    public static function isCmiHost($host)
     {
         return (bool) preg_match('/(^|\.)cmi\.co\.ma$/', strtolower($host));
     }

@@ -12,7 +12,7 @@ if (!$result) {
 }
 $warning = in_array($result['state'], ['failed', 'client_cancelled'], true);
 ?>
-<div class="cmi-payment-result" id="cmi-payment-result" data-state="<?= $block->escapeHtmlAttr($result['state']) ?>">
+<div class="cmi-payment-result" id="cmi-payment-result" data-state="<?= $block->escapeHtml($result['state']) ?>">
     <p><?= $block->escapeHtml(__('Order number: %1', $result['increment_id'])) ?></p>
     <div class="message <?= $warning ? 'warning' : 'info' ?>">
         <div><?= $block->escapeHtml($result['message']) ?></div>

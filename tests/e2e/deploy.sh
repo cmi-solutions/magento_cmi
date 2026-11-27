@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Copy the module into a bench shop (app/code/CMI/Payment), trust the mock CMI's HTTPS
 # certificate, copy the bench scripts, and run Magento's setup:upgrade.
-# Usage: tests/e2e/deploy.sh m237|m230
+# Usage: tests/e2e/deploy.sh m2211|m2018
 #   CMI_PACKAGE=path/to/cmi_magento_vX.Y.Z.zip  install that release zip, unpacked in Magento's root
 #   (otherwise)                                  copy the working tree
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
-service="${1:?m237 or m230}"
+service="${1:?m2211 or m2018}"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 cd "$here"
@@ -29,8 +29,9 @@ docker exec "$container" sh -c 'cp /cmi-ca/caddy/pki/authorities/local/root.crt 
 tar -C "$here" -cf - bootstrap.php configure.php harness.php admin-acl.php upgrade-prepare.php upgrade-check.php \
   | docker exec -i "$container" sh -c 'mkdir -p /cmi-tests && tar -C /cmi-tests -xf -'
 
-docker exec -u www-data "$container" sh -c 'cd /var/www/html && php bin/magento module:enable CMI_Payment -q && php bin/magento setup:upgrade --keep-generated -q && rm -rf generated/code/CMI generated/metadata/* var/view_preprocessed pub/static/frontend pub/static/adminhtml && php bin/magento cache:flush -q'
+# Generated code: generated/ since Magento 2.2, var/generation and var/di before.
+docker exec -u www-data "$container" sh -c 'cd /var/www/html && php bin/magento module:enable CMI_Payment -q && php bin/magento setup:upgrade --keep-generated -q && rm -rf generated/code/CMI generated/metadata/* var/generation/CMI var/di/* var/view_preprocessed pub/static/frontend pub/static/adminhtml && php bin/magento cache:flush -q'
 # Magento runs as www-data: anything a root command left in its writable folders would stop it
 # from generating classes (factories, proxies) on the fly.
-docker exec "$container" chown -R www-data:www-data /var/www/html/generated /var/www/html/var /var/www/html/pub/static /var/www/html/app/etc
+docker exec "$container" sh -c 'for d in generated var pub/static app/etc; do [ -d /var/www/html/$d ] && chown -R www-data:www-data /var/www/html/$d; done; true'
 echo "deployed to $service"

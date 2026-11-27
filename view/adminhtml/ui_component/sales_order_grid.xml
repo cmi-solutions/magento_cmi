@@ -7,34 +7,29 @@
  * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  */
 -->
+<!-- The CMI columns of the orders grid ("Check CMI" in its actions: Plugin\OrderGridMassAction). -->
 <listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
-    <listingToolbar name="listing_top">
-        <massaction name="listing_massaction">
-            <action name="cmi_check">
-                <settings>
-                    <url path="cmi/transaction/massCheck"/>
-                    <type>cmi_check</type>
-                    <label translate="true">Check CMI</label>
-                </settings>
-            </action>
-        </massaction>
-    </listingToolbar>
     <columns name="sales_order_columns">
-        <column name="cmi_oid" sortOrder="200">
-            <settings>
-                <filter>text</filter>
-                <label translate="true">CMI OrderId</label>
-                <visible>true</visible>
-            </settings>
+        <column name="cmi_oid">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="filter" xsi:type="string">text</item>
+                    <item name="label" xsi:type="string" translate="true">CMI OrderId</item>
+                    <item name="sortOrder" xsi:type="number">200</item>
+                </item>
+            </argument>
         </column>
-        <column name="cmi_state" component="Magento_Ui/js/grid/columns/select" sortOrder="201">
-            <settings>
-                <options class="CMI\Payment\Model\Source\PaymentStateOptions"/>
-                <filter>select</filter>
-                <dataType>select</dataType>
-                <label translate="true">CMI payment</label>
-                <visible>true</visible>
-            </settings>
+        <column name="cmi_state">
+            <argument name="data" xsi:type="array">
+                <item name="options" xsi:type="object">CMI\Payment\Model\Source\PaymentStateOptions</item>
+                <item name="config" xsi:type="array">
+                    <item name="filter" xsi:type="string">select</item>
+                    <item name="component" xsi:type="string">Magento_Ui/js/grid/columns/select</item>
+                    <item name="dataType" xsi:type="string">select</item>
+                    <item name="label" xsi:type="string" translate="true">CMI payment</item>
+                    <item name="sortOrder" xsi:type="number">201</item>
+                </item>
+            </argument>
         </column>
     </columns>
 </listing>

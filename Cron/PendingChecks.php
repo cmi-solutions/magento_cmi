@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -28,7 +26,10 @@ class PendingChecks
         $this->log = $log;
     }
 
-    public function execute(): void
+    /**
+     * @return void
+     */
+    public function execute()
     {
         try {
             $checked = $this->checker->runDue();
@@ -36,6 +37,8 @@ class PendingChecks
                 $this->log->info(sprintf('CMI automatic checks: %d order(s) checked.', $checked));
             }
         } catch (\Throwable $e) {
+            $this->log->error('CMI automatic checks failed: ' . $e->getMessage());
+        } catch (\Exception $e) {
             $this->log->error('CMI automatic checks failed: ' . $e->getMessage());
         }
     }

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -48,8 +46,13 @@ class LegacyTransactions
         $this->paymentTransactions = $paymentTransactions;
     }
 
-    /** The CMI order of a 1.x OrderId (its order number), when it was paid with CMI. */
-    public function findOrder(string $oid): ?Order
+    /**
+     * The CMI order of a 1.x OrderId (its order number), when it was paid with CMI.
+     *
+     * @param string $oid
+     * @return \Magento\Sales\Model\Order|null
+     */
+    public function findOrder($oid)
     {
         if ($oid === '' || !preg_match('/^[A-Za-z0-9_-]{1,50}$/', $oid)) {
             return null;
@@ -66,8 +69,11 @@ class LegacyTransactions
     /**
      * Payment record of an order paid with version 1.x, so Check CMI and the actions can be used
      * on it, or of a 1.x payment answered by CMI after the update ($inFlight).
+     * @param \Magento\Sales\Model\Order $order
+     * @param bool $inFlight
+     * @return \CMI\Payment\Model\Transaction|null
      */
-    public function forOrder(Order $order, bool $inFlight = false): ?Transaction
+    public function forOrder(Order $order, $inFlight = false)
     {
         if (!$order->getPayment() || $order->getPayment()->getMethod() !== Settings::METHOD_CODE) {
             return null;
@@ -122,14 +128,16 @@ class LegacyTransactions
      * CMI's transaction is this order's own.
      *
      * @return string[]
+     * @param int $paymentId
      */
-    private function savedTransIds(int $paymentId): array
+    private function savedTransIds($paymentId)
     {
+        $paymentId = (int) $paymentId;
         $ids = [];
         $collection = $this->paymentTransactions->create()->addFieldToFilter('payment_id', $paymentId);
         foreach ($collection as $paymentTransaction) {
             $details = $paymentTransaction->getAdditionalInformation(PaymentTransaction::RAW_DETAILS);
-            if (is_array($details) && trim((string) ($details['TransId'] ?? '')) !== '') {
+            if (is_array($details) && trim((string) (isset($details['TransId']) ? $details['TransId'] : '')) !== '') {
                 $ids[] = trim((string) $details['TransId']);
             }
         }

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Deploy the module to the bench shops, configure it against the mock CMI and run the scenarios.
-# Usage: tests/e2e/run.sh [m237] [m230]   (default: both; the bench must be up and installed)
+# Usage: tests/e2e/run.sh [m2211] [m2018]   (default: both; the bench must be up and installed)
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 status=0
 shops=("$@")
-[ ${#shops[@]} -eq 0 ] && shops=(m237 m230)
+[ ${#shops[@]} -eq 0 ] && shops=(m2211 m2018)
 for name in "${shops[@]}"; do
   echo "=== $name"
   ./deploy.sh "$name" || { status=1; continue; }

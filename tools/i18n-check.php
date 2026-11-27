@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * Checks that every text of the module is translated in i18n/fr_FR.csv and i18n/ar_SA.csv,
  * with the same placeholders (%1, %2...), and that no translation is left unused.
@@ -62,6 +60,12 @@ foreach ($iterator as $file) {
                 }
             }
         }
+        // acl.xml: the titles of the module's resources (Magento 2.0's schema has no translate attribute).
+        if (substr($path, -8) === '/acl.xml') {
+            foreach ($xpath->query('//resource[starts-with(@id, "CMI_Payment::")][@title]') as $node) {
+                $texts[$node->getAttribute('title')] = true;
+            }
+        }
     }
 }
 // Status labels written by the data patch.
@@ -109,9 +113,13 @@ foreach ($problems as $problem) {
 }
 exit($problems ? 1 : 0);
 
-/** @return array<string, string> */
-function read(string $file): array
+/**
+ * @return array<string, string>
+ * @param string $file
+ */
+function read($file)
 {
+    $file = (string) $file;
     $rows = [];
     if (!is_file($file)) {
         return $rows;
@@ -127,9 +135,13 @@ function read(string $file): array
     return $rows;
 }
 
-/** @return string[] */
-function placeholders(string $text): array
+/**
+ * @return string[]
+ * @param string $text
+ */
+function placeholders($text)
 {
+    $text = (string) $text;
     preg_match_all('/%\d+/', $text, $matches);
     $found = array_unique($matches[0]);
     sort($found);

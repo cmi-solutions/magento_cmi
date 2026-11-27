@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -63,7 +61,7 @@ class TestModeMessage implements MessageInterface
     }
 
     /** @return string[] names of the store views offering CMI in test mode */
-    private function testStores(): array
+    private function testStores()
     {
         if ($this->testStores === null) {
             $this->testStores = [];

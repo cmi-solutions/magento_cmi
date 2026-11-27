@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -40,7 +38,10 @@ class PayAgain extends Template
         $this->links = $links;
     }
 
-    public function getRetryUrl(): string
+    /**
+     * @return string
+     */
+    public function getRetryUrl()
     {
         $order = $this->registry->registry('current_order');
         if (!$order instanceof Order || !$order->getId()) {

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -18,7 +16,7 @@ use Magento\Framework\Data\OptionSourceInterface;
 class PaymentStateOptions implements OptionSourceInterface
 {
     /** @return array<string, string> */
-    public function labels(): array
+    public function labels()
     {
         return [
             PaymentState::INITIATED => (string) __('Awaiting payment'),
@@ -31,12 +29,19 @@ class PaymentStateOptions implements OptionSourceInterface
         ];
     }
 
-    public function label(string $state): string
+    /**
+     * @param string $state
+     * @return string
+     */
+    public function label($state)
     {
-        return $this->labels()[$state] ?? (string) __('Not checked yet');
+        return isset($this->labels()[$state]) ? $this->labels()[$state] : (string) __('Not checked yet');
     }
 
-    public function toOptionArray(): array
+    /**
+     * @return mixed[]
+     */
+    public function toOptionArray()
     {
         $options = [];
         foreach ($this->labels() as $value => $label) {

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -18,8 +16,6 @@ use CMI\Payment\Model\TransactionRepository;
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\Action\Action;
 use Magento\Framework\App\Action\Context;
-use Magento\Framework\App\Action\HttpGetActionInterface;
-use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\View\Result\PageFactory;
@@ -28,10 +24,8 @@ use Magento\Framework\View\Result\PageFactory;
  * The payment result for the customer: Magento's order success page once the payment is
  * captured or authorized, otherwise a page explaining the result, with "Pay again".
  */
-class Result extends Action implements HttpGetActionInterface
+class Result extends Action
 {
-    /** @var RequestInterface */
-    private $request;
     /** @var OrderFromLink */
     private $orderFromLink;
     /** @var TransactionRepository */
@@ -45,27 +39,26 @@ class Result extends Action implements HttpGetActionInterface
 
     public function __construct(
         Context $context,
-        RequestInterface $request,
         OrderFromLink $orderFromLink,
         TransactionRepository $repository,
         CustomerResult $customerResult,
         CheckoutSession $checkoutSession,
-        ResultFactory $resultFactory,
         PageFactory $pageFactory
     ) {
         parent::__construct($context);
-        $this->request = $request;
         $this->orderFromLink = $orderFromLink;
         $this->repository = $repository;
         $this->customerResult = $customerResult;
         $this->checkoutSession = $checkoutSession;
-        $this->resultFactory = $resultFactory;
         $this->pageFactory = $pageFactory;
     }
 
-    public function execute(): ResultInterface
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
     {
-        $order = $this->orderFromLink->get($this->request);
+        $order = $this->orderFromLink->get($this->getRequest());
         if (!$order) {
             return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)->setPath('');
         }
@@ -84,7 +77,7 @@ class Result extends Action implements HttpGetActionInterface
         }
 
         $page = $this->pageFactory->create();
-        $result = $this->customerResult->describe($transaction, $order, (string) $this->request->getParam('outcome') === 'approved');
+        $result = $this->customerResult->describe($transaction, $order, (string) $this->getRequest()->getParam('outcome') === 'approved');
         $page->getConfig()->getTitle()->set($result['label']);
         $block = $page->getLayout()->getBlock('cmi.payment.result');
         if ($block) {

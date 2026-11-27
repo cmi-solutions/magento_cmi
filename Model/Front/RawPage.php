@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -25,19 +23,39 @@ class RawPage
         $this->rawFactory = $rawFactory;
     }
 
-    public function create(string $html, int $status = 200): Raw
+    /**
+     * @param string $html
+     * @param int $status
+     * @return \Magento\Framework\Controller\Result\Raw
+     */
+    public function create($html, $status = 200)
     {
         return $this->make($html, 'text/html; charset=UTF-8', $status);
     }
 
-    /** Plain-text answer read by CMI's server (ACTION=POSTAUTH, APPROVED, FAILURE). */
-    public function text(string $text, int $status = 200): Raw
+    /**
+     * Plain-text answer read by CMI's server (ACTION=POSTAUTH, APPROVED, FAILURE).
+     *
+     * @param string $text
+     * @param int $status
+     * @return \Magento\Framework\Controller\Result\Raw
+     */
+    public function text($text, $status = 200)
     {
         return $this->make($text, 'text/plain; charset=UTF-8', $status);
     }
 
-    private function make(string $contents, string $type, int $status): Raw
+    /**
+     * @param string $contents
+     * @param string $type
+     * @param int $status
+     * @return \Magento\Framework\Controller\Result\Raw
+     */
+    private function make($contents, $type, $status)
     {
+        $contents = (string) $contents;
+        $type = (string) $type;
+        $status = (int) $status;
         $result = $this->rawFactory->create();
         $result->setHttpResponseCode($status);
         $result->setHeader('Content-Type', $type, true);

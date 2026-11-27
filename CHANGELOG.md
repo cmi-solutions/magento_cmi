@@ -6,7 +6,7 @@ A major update, rewritten from version 1.4.7 (`cmi_cmiecom`) with the features o
 
 ### Before you update
 
-- This package is for **Magento Open Source and Adobe Commerce 2.3.0 to 2.3.7**, on PHP 7.1 to 7.4 (tested on 2.3.7-p4 with PHP 7.4 and 2.3.0 with PHP 7.2). For Magento 2.4 use the `-magento2.4` package (branch `version_2.4`), for 2.0 to 2.2 the `-magento2.0` package (branch `version_2.0`).
+- This package is for **Magento Open Source (Community Edition) and Magento Commerce 2.0.0 to 2.2.x**, on PHP 5.6 to 7.2 (tested on 2.2.11 with PHP 7.1 and 2.0.18 with PHP 5.6). For Magento 2.4 use the `-magento2.4` package (branch `version_2.4`), for 2.3 the `-magento2.3` package (branch `version_2.3`).
 - The module is renamed **CMI_Payment** and lives in `app/code/CMI/Payment`. **Delete `app/code/cmi/cmiecom` first**: the two versions must never be installed together (see **Update from version 1.x** in the README).
 - Your settings are kept: `setup:upgrade` moves them to the new settings. The payment method code is still `cmiecom`, so orders paid with 1.x keep their payment method.
 - After updating, test a payment, a confirmation and a refund on CMI's test platform.

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -35,7 +33,11 @@ class RecordPayment implements ObserverInterface
         $this->log = $log;
     }
 
-    public function execute(Observer $observer): void
+    /**
+     * @param \Magento\Framework\Event\Observer $observer
+     * @return void
+     */
+    public function execute(Observer $observer)
     {
         $orders = [];
         $order = $observer->getEvent()->getData('order');

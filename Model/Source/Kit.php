@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -16,7 +14,10 @@ use Magento\Framework\Data\OptionSourceInterface;
 /** CMI kit: Standard (CMI back office) or Complete (also from Magento, with the API). */
 class Kit implements OptionSourceInterface
 {
-    public function toOptionArray(): array
+    /**
+     * @return mixed[]
+     */
+    public function toOptionArray()
     {
         return [
             ['value' => 'standard', 'label' => __('Standard Kit')],

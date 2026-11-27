@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -30,9 +28,9 @@ use Magento\Store\Model\ScopeInterface;
  */
 class PaymentRequest
 {
-    public const ERROR_RATE = 'rate';
-    public const ERROR_NAME = 'name';
-    public const ERROR_CONFIGURATION = 'configuration';
+    const ERROR_RATE = 'rate';
+    const ERROR_NAME = 'name';
+    const ERROR_CONFIGURATION = 'configuration';
 
     /** @var Settings */
     private $settings;
@@ -69,8 +67,13 @@ class PaymentRequest
      * the base currency to MAD (Stores > Currency Rates).
      *
      * @return array<string, mixed>|string the charge, or an ERROR_* code when CMI cannot be used
+     * @param string $orderCurrency
+     * @param float $orderTotal
+     * @param string $baseCurrency
+     * @param float $baseTotal
+     * @param int|null $storeId
      */
-    public function charge(string $orderCurrency, float $orderTotal, string $baseCurrency, float $baseTotal, ?int $storeId)
+    public function charge($orderCurrency, $orderTotal, $baseCurrency, $baseTotal, $storeId)
     {
         if (!$this->settings->isPaymentConfigured($storeId)) {
             return self::ERROR_CONFIGURATION;
@@ -109,7 +112,10 @@ class PaymentRequest
         ];
     }
 
-    /** @return array<string, mixed>|string */
+    /**
+     * @return array<string, mixed>|string
+     * @param \Magento\Sales\Model\Order $order
+     */
     public function chargeOrder(Order $order)
     {
         return $this->charge(
@@ -121,8 +127,13 @@ class PaymentRequest
         );
     }
 
-    /** CMI receives names in Latin letters only: one typed only in Arabic would arrive empty. */
-    public function hasValidName(?Order\Address $address): bool
+    /**
+     * CMI receives names in Latin letters only: one typed only in Arabic would arrive empty.
+     *
+     * @param \Magento\Sales\Model\Order\Address|null $address
+     * @return bool
+     */
+    public function hasValidName($address)
     {
         return $address !== null && CmiProtocol::hasLatinName($address->getFirstname() . ' ' . $address->getLastname());
     }
@@ -132,6 +143,7 @@ class PaymentRequest
      * The OrderId sent to CMI is the store's prefix + the order number.
      *
      * @return Transaction|string the payment record, or an ERROR_* code
+     * @param \Magento\Sales\Model\Order $order
      */
     public function recordAttempt(Order $order)
     {
@@ -171,8 +183,10 @@ class PaymentRequest
      * The fields of the form posted to CMI's payment page, signed.
      *
      * @return array<string, string>
+     * @param \CMI\Payment\Model\Transaction $transaction
+     * @param \Magento\Sales\Model\Order $order
      */
-    public function formFields(Transaction $transaction, Order $order): array
+    public function formFields(Transaction $transaction, Order $order)
     {
         $storeId = (int) $order->getStoreId();
         $address = $order->getBillingAddress();
@@ -221,7 +235,11 @@ class PaymentRequest
         return $fields;
     }
 
-    public function gatewayUrl(Order $order): string
+    /**
+     * @param \Magento\Sales\Model\Order $order
+     * @return string
+     */
+    public function gatewayUrl(Order $order)
     {
         return $this->settings->gatewayUrl((int) $order->getStoreId());
     }

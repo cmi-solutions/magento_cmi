@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -16,7 +14,6 @@ use CMI\Payment\Model\Service\LegacyTransactions;
 use CMI\Payment\Model\Service\TransactionManager;
 use CMI\Payment\Model\TransactionRepository;
 use Magento\Backend\App\Action\Context;
-use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Model\ResourceModel\Db\Collection\AbstractCollection;
 use Magento\Sales\Controller\Adminhtml\Order\AbstractMassAction;
@@ -25,12 +22,12 @@ use Magento\Sales\Model\ResourceModel\Order\CollectionFactory;
 use Magento\Ui\Component\MassAction\Filter;
 
 /** Check CMI for the orders selected in the orders grid. */
-class MassCheck extends AbstractMassAction implements HttpPostActionInterface
+class MassCheck extends AbstractMassAction
 {
-    public const ADMIN_RESOURCE = 'CMI_Payment::actions';
+    const ADMIN_RESOURCE = 'CMI_Payment::actions';
 
     /** At most this many orders per click: each one asks CMI. */
-    private const LIMIT = 50;
+    const LIMIT = 50;
 
     /** @var TransactionRepository */
     private $repository;
@@ -58,6 +55,9 @@ class MassCheck extends AbstractMassAction implements HttpPostActionInterface
         $this->settings = $settings;
     }
 
+    /**
+     * @param \Magento\Framework\Model\ResourceModel\Db\Collection\AbstractCollection $collection
+     */
     protected function massAction(AbstractCollection $collection)
     {
         $checked = 0;
@@ -70,7 +70,7 @@ class MassCheck extends AbstractMassAction implements HttpPostActionInterface
                 ++$skipped;
                 continue;
             }
-            $transaction = $this->repository->findByOrderId((int) $order->getId()) ?? $this->legacy->forOrder($order);
+            $transaction = $this->repository->findByOrderId((int) $order->getId()) !== null ? $this->repository->findByOrderId((int) $order->getId()) : $this->legacy->forOrder($order);
             if (!$transaction) {
                 ++$skipped;
                 continue;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /**
  * CMI payment module for Magento 2.
  *
@@ -23,23 +21,23 @@ use Magento\Store\Model\ScopeInterface;
 class Settings
 {
     /** Payment method code, unchanged since version 1.x so settings and older orders carry over. */
-    public const METHOD_CODE = 'cmiecom';
-    public const PATH = 'payment/' . self::METHOD_CODE . '/';
+    const METHOD_CODE = 'cmiecom';
+    const PATH = 'payment/' . self::METHOD_CODE . '/';
 
-    public const KIT_STANDARD = 'standard';
-    public const KIT_COMPLETE = 'complete';
-    public const MODE_AUTOMATIC = 'automatic';
-    public const MODE_MANUAL = 'manual';
-    public const ENV_TEST = 'test';
-    public const ENV_PRODUCTION = 'production';
+    const KIT_STANDARD = 'standard';
+    const KIT_COMPLETE = 'complete';
+    const MODE_AUTOMATIC = 'automatic';
+    const MODE_MANUAL = 'manual';
+    const ENV_TEST = 'test';
+    const ENV_PRODUCTION = 'production';
 
     /** Order statuses installed by the module. */
-    public const STATUS_AWAITING = 'cmi_pending';
-    public const STATUS_DECLINED = 'cmi_declined';
-    public const STATUS_PREAUTHORIZED = 'cmi_preauthorized';
+    const STATUS_AWAITING = 'cmi_pending';
+    const STATUS_DECLINED = 'cmi_declined';
+    const STATUS_PREAUTHORIZED = 'cmi_preauthorized';
 
     /** CMI's addresses for each platform: the payment page and the XML API. */
-    public const PLATFORM_URLS = [
+    const PLATFORM_URLS = [
         self::ENV_TEST => ['gateway' => 'https://testpayment.cmi.co.ma/fim/est3Dgate', 'api' => 'https://testpayment.cmi.co.ma/fim/api'],
         self::ENV_PRODUCTION => ['gateway' => 'https://payment.cmi.co.ma/fim/est3Dgate', 'api' => 'https://payment.cmi.co.ma/fim/api'],
     ];
@@ -55,8 +53,14 @@ class Settings
         $this->encryptor = $encryptor;
     }
 
-    /** A setting as text: '' when it is not set. */
-    public function get(string $field, ?int $storeId = null): string
+    /**
+     * A setting as text: '' when it is not set.
+     *
+     * @param string $field
+     * @param int|null $storeId
+     * @return string
+     */
+    public function get($field, $storeId = null)
     {
         $value = $this->scopeConfig->getValue(self::PATH . $field, ScopeInterface::SCOPE_STORE, $storeId);
 
@@ -67,9 +71,13 @@ class Settings
      * A secret setting, in clear. Magento already decrypts the values declared with the
      * Encrypted backend model in config.xml; a value still in Magento's encrypted form
      * ("<key version>:<cipher>:<data>", e.g. set with config:set --lock) is decrypted here.
+     * @param int|null $storeId
+     * @param string $field
+     * @return string
      */
-    private function secret(string $field, ?int $storeId): string
+    private function secret($field, $storeId)
     {
+        $field = (string) $field;
         $value = $this->get($field, $storeId);
         if ($value !== '' && preg_match('/^\d+:\d+:\S+$/', $value)) {
             $decrypted = trim((string) $this->encryptor->decrypt($value));
@@ -81,50 +89,86 @@ class Settings
         return $value;
     }
 
-    public function isActive(?int $storeId = null): bool
+    /**
+     * @param int|null $storeId
+     * @return bool
+     */
+    public function isActive($storeId = null)
     {
         return $this->get('active', $storeId) === '1';
     }
 
-    public function clientId(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function clientId($storeId = null)
     {
         return $this->get('client_id', $storeId);
     }
 
-    public function storeKey(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function storeKey($storeId = null)
     {
         return $this->secret('store_key', $storeId);
     }
 
-    /** The CMI platform chosen: test or production. */
-    public function environment(?int $storeId = null): string
+    /**
+     * The CMI platform chosen: test or production.
+     *
+     * @param int|null $storeId
+     * @return string
+     */
+    public function environment($storeId = null)
     {
         return $this->get('environment', $storeId) === self::ENV_PRODUCTION ? self::ENV_PRODUCTION : self::ENV_TEST;
     }
 
-    public function isTestMode(?int $storeId = null): bool
+    /**
+     * @param int|null $storeId
+     * @return bool
+     */
+    public function isTestMode($storeId = null)
     {
         return $this->environment($storeId) === self::ENV_TEST;
     }
 
-    /** CMI's payment page: the address entered, or the chosen platform's. */
-    public function gatewayUrl(?int $storeId = null): string
+    /**
+     * CMI's payment page: the address entered, or the chosen platform's.
+     *
+     * @param int|null $storeId
+     * @return string
+     */
+    public function gatewayUrl($storeId = null)
     {
         $url = $this->get('gateway_url', $storeId);
 
         return $url !== '' ? $url : self::PLATFORM_URLS[$this->environment($storeId)]['gateway'];
     }
 
-    /** CMI's XML API: the address entered, or the chosen platform's. */
-    public function apiUrl(?int $storeId = null): string
+    /**
+     * CMI's XML API: the address entered, or the chosen platform's.
+     *
+     * @param int|null $storeId
+     * @return string
+     */
+    public function apiUrl($storeId = null)
     {
         $url = $this->get('api_url', $storeId);
 
         return $url !== '' ? $url : self::PLATFORM_URLS[$this->environment($storeId)]['api'];
     }
 
-    /** The CMI platform an address belongs to, or null for another address (proxy, mock...). */
-    public static function environmentOfUrl(string $url): ?string
+    /**
+     * The CMI platform an address belongs to, or null for another address (proxy, mock...).
+     *
+     * @param string $url
+     * @return string|null
+     */
+    public static function environmentOfUrl($url)
     {
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         foreach (self::PLATFORM_URLS as $environment => $urls) {
@@ -136,41 +180,72 @@ class Settings
         return null;
     }
 
-    public function kit(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function kit($storeId = null)
     {
         return $this->get('kit', $storeId) === self::KIT_COMPLETE ? self::KIT_COMPLETE : self::KIT_STANDARD;
     }
 
-    public function apiUsername(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function apiUsername($storeId = null)
     {
         return $this->get('api_username', $storeId);
     }
 
-    public function apiPassword(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function apiPassword($storeId = null)
     {
         return $this->secret('api_password', $storeId);
     }
 
-    public function confirmationMode(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function confirmationMode($storeId = null)
     {
         return $this->get('confirmation_mode', $storeId) === self::MODE_MANUAL ? self::MODE_MANUAL : self::MODE_AUTOMATIC;
     }
 
-    /** Order status given once the payment is captured (a status of the "processing" state). */
-    public function capturedStatus(?int $storeId = null): string
+    /**
+     * Order status given once the payment is captured (a status of the "processing" state).
+     *
+     * @param int|null $storeId
+     * @return string
+     */
+    public function capturedStatus($storeId = null)
     {
         $status = $this->get('order_status', $storeId);
 
         return $status !== '' && $status !== self::STATUS_PREAUTHORIZED ? $status : 'processing';
     }
 
-    public function isAutoRedirect(?int $storeId = null): bool
+    /**
+     * @param int|null $storeId
+     * @return bool
+     */
+    public function isAutoRedirect($storeId = null)
     {
         return $this->get('auto_redirect', $storeId) !== '0';
     }
 
-    /** Language of CMI's page: the setting, or the store's language (fr, en or ar). */
-    public function paymentLanguage(string $locale, ?int $storeId = null): string
+    /**
+     * Language of CMI's page: the setting, or the store's language (fr, en or ar).
+     *
+     * @param string $locale
+     * @param int|null $storeId
+     * @return string
+     */
+    public function paymentLanguage($locale, $storeId = null)
     {
         $setting = $this->get('payment_language', $storeId);
         if (in_array($setting, ['fr', 'en', 'ar'], true)) {
@@ -181,28 +256,49 @@ class Settings
         return in_array($language, ['fr', 'en', 'ar'], true) ? $language : 'en';
     }
 
-    public function oidPrefix(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function oidPrefix($storeId = null)
     {
         return TransactionGuard::sanitizeOidPrefix($this->get('oid_prefix', $storeId));
     }
 
-    public function title(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function title($storeId = null)
     {
         return $this->get('title', $storeId);
     }
 
-    public function description(?int $storeId = null): string
+    /**
+     * @param int|null $storeId
+     * @return string
+     */
+    public function description($storeId = null)
     {
         return $this->get('description', $storeId);
     }
 
-    /** Payment can be offered: the connection to CMI is configured. */
-    public function isPaymentConfigured(?int $storeId = null): bool
+    /**
+     * Payment can be offered: the connection to CMI is configured.
+     *
+     * @param int|null $storeId
+     * @return bool
+     */
+    public function isPaymentConfigured($storeId = null)
     {
         return $this->clientId($storeId) !== '' && $this->storeKey($storeId) !== '' && $this->gatewayUrl($storeId) !== '';
     }
 
-    public function hasApiCredentials(?int $storeId = null): bool
+    /**
+     * @param int|null $storeId
+     * @return bool
+     */
+    public function hasApiCredentials($storeId = null)
     {
         return $this->apiUrl($storeId) !== '' && $this->apiUsername($storeId) !== '' && $this->apiPassword($storeId) !== '';
     }
@@ -211,8 +307,10 @@ class Settings
      * Whether the CMI API may be used: Complete Kit chosen and its credentials entered.
      * Everything that calls the API (actions, Check CMI, automatic checks) follows this, so a
      * Standard Kit store never calls it.
+     * @param int|null $storeId
+     * @return bool
      */
-    public function isApiEnabled(?int $storeId = null): bool
+    public function isApiEnabled($storeId = null)
     {
         return $this->kit($storeId) === self::KIT_COMPLETE && $this->hasApiCredentials($storeId);
     }
