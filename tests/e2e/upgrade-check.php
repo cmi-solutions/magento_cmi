@@ -58,7 +58,7 @@ check('automatic redirect kept', $settings->isAutoRedirect(1));
 check('status "complete" (not Processing) dropped', $config('order_status') === false && $settings->capturedStatus(1) === 'processing');
 check('1.x settings removed', $config('Secretkey') === false && $config('passwordapi') === false && $config('callback_mode') === false && $config('ClientId', 'websites', 1) === false);
 check('title kept', $settings->title(1) === 'CMI');
-check('Order ID prefix generated', (bool) preg_match('/^MG[0-9A-F]{4}-$/', $settings->oidPrefix(1)), $settings->oidPrefix(1));
+check('no Order ID prefix: OrderIds stay the order numbers, as with 1.x', $settings->oidPrefix(1) === '', $settings->oidPrefix(1));
 $statuses = $db->fetchPairs($db->select()->from($db->getTableName('sales_order_status_state'), ['status', 'state'])->where('status LIKE ?', 'cmi_%'));
 check('order statuses installed', (isset($statuses['cmi_pending']) ? $statuses['cmi_pending'] : '') === 'pending_payment' && (isset($statuses['cmi_declined']) ? $statuses['cmi_declined'] : '') === 'pending_payment' && (isset($statuses['cmi_preauthorized']) ? $statuses['cmi_preauthorized'] : '') === 'processing', json_encode($statuses));
 

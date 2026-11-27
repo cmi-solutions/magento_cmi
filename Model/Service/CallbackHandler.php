@@ -165,7 +165,7 @@ class CallbackHandler
             // captured, so the merchant can void it.
             $transaction->setData('preauth_at', time());
             $this->setState($transaction, PaymentState::PRE_CONFIRMATION_REQUIRED, $fields);
-            $message = $this->t('CMI approved a payment for this order after it was cancelled. It was not captured: void it with the Void at CMI button of the CMI payment tab, or in the CMI back office (TransId: %1).', $transId);
+            $message = $this->t('CMI approved a payment for this order after it was cancelled. It was not captured: void it with Void in the CMI actions of the order, or in the CMI back office (TransId: %1).', $transId);
             $this->repository->log($transaction, Repo::LOG_WARNING, $message);
             $this->orders->addComment($order, $message);
             $this->log->warning('CMI: payment approved for the cancelled order ' . $order->getIncrementId());
@@ -192,7 +192,7 @@ class CallbackHandler
         }
 
         // Manual confirmation: the payment stays pre-authorized until the merchant confirms it.
-        $message = $this->t('CMI callback: payment pre-authorized (TransId: %1). Confirm it (Invoice > Capture Online) to capture the funds.', $transId);
+        $message = $this->t('CMI callback: payment pre-authorized (TransId: %1). Confirm it (Confirm in the CMI actions) to capture the funds.', $transId);
         $this->orders->markPreauthorized($order, $transaction, $fields, $message);
         $transaction->setData('preauth_at', time());
         $this->setState($transaction, PaymentState::PRE_CONFIRMATION_REQUIRED, $fields);

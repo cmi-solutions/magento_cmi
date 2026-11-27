@@ -826,6 +826,127 @@ $scenarios['settings-hosts'] = static function () {
     setting('allow_custom_hosts', '0');
 };
 
+// CMI actions of the orders grid and of the CMI tab: Confirm, Refund (partial, rest, everything), Void.
+$scenarios['admin-actions'] = static function () {
+    $actions = get(\CMI\Payment\Model\Service\AdminActions::class);
+    check('actions by payment state', \CMI\Payment\Model\Service\AdminActions::forState(PaymentState::PRE_CONFIRMATION_REQUIRED, true) === ['check', 'confirm', 'void']
+        && \CMI\Payment\Model\Service\AdminActions::forState(PaymentState::CONFIRMED, true) === ['check', 'refund']
+        && \CMI\Payment\Model\Service\AdminActions::forState(PaymentState::INITIATED, true) === ['check']
+        && \CMI\Payment\Model\Service\AdminActions::forState(PaymentState::CONFIRMED, false) === []);
+
+    setting('confirmation_mode', 'manual');
+    $order = placeOrder();
+    pay($order, 'approve');
+    $id = (int) $order->getId();
+    $error = attempt(static function () use ($actions, $id) {
+        $actions->confirm(order($id), transaction(order($id)));
+    });
+    $order = order($id);
+    $t = transaction($order);
+    check('Confirm: captured on CMI, order invoiced and paid', $error === '' && $t->getPaymentState() === PaymentState::CONFIRMED
+        && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'C' && abs((float) $order->getTotalPaid() - 170.0) < 0.001 && $order->getInvoiceCollection()->getSize() === 1, $error);
+    check('Confirm refused once captured', attempt(static function () use ($actions, $id) {
+        $actions->confirm(order($id), transaction(order($id)));
+    }) !== '');
+
+    $error = attempt(static function () use ($actions, $id) {
+        $actions->refund(order($id), transaction(order($id)), 50.0, 'Partial refund');
+    });
+    $order = order($id);
+    $t = transaction($order);
+    check('Refund 50: credit memo of 50, refunded on CMI', $error === '' && abs((float) $order->getBaseTotalRefunded() - 50.0) < 0.001
+        && abs($t->balance()['refunded'] - 50.0) < 0.001 && $t->getPaymentState() === PaymentState::CONFIRMED, $error);
+    check('120 can still be refunded', abs($actions->refundable($order) - 120.0) < 0.001, (string) $actions->refundable($order));
+    check('Refund over the remaining amount refused', attempt(static function () use ($actions, $id) {
+        $actions->refund(order($id), transaction(order($id)), 500.0);
+    }) !== '');
+    $error = attempt(static function () use ($actions, $id) {
+        $actions->refund(order($id), transaction(order($id)), 120.0);
+    });
+    $order = order($id);
+    $t = transaction($order);
+    check('Refund of the rest: fully refunded on CMI', $error === '' && $t->getPaymentState() === PaymentState::REFUNDED
+        && abs((float) $order->getBaseTotalRefunded() - 170.0) < 0.001, $error . ' ' . $t->getPaymentState());
+
+    $other = placeOrder();
+    pay($other, 'approve');
+    $otherId = (int) $other->getId();
+    $error = attempt(static function () use ($actions, $otherId) {
+        $actions->void(order($otherId), transaction(order($otherId)));
+    });
+    $other = order($otherId);
+    $t = transaction($other);
+    check('Void: voided on CMI and order cancelled', $error === '' && $t->getPaymentState() === PaymentState::VOIDED
+        && $other->getState() === Order::STATE_CANCELED && (at(paymentOp($t->getOid()), 'stat') ?: '') === 'V', $error . ' ' . $other->getState());
+
+    setting('confirmation_mode', 'automatic');
+    $third = placeOrder();
+    pay($third, 'approve');
+    $thirdId = (int) $third->getId();
+    $error = attempt(static function () use ($actions, $thirdId) {
+        $actions->refund(order($thirdId), transaction(order($thirdId)), 170.0);
+    });
+    $third = order($thirdId);
+    $t = transaction($third);
+    $refundedQty = 0.0;
+    foreach ($third->getAllItems() as $item) {
+        $refundedQty += (float) $item->getQtyRefunded();
+    }
+    check('Refund of everything at once: items refunded, order closed', $error === '' && $t->getPaymentState() === PaymentState::REFUNDED
+        && $third->getState() === Order::STATE_CLOSED && $refundedQty > 0, $error . ' ' . $third->getState());
+};
+
+// Status after capture: the choices, "Custom" (created, renamed) and the status of a captured order;
+// without an Order ID prefix, the OrderId is the order number.
+$scenarios['captured-status'] = static function () {
+    $statuses = get(\CMI\Payment\Model\Service\OrderStatuses::class);
+    $options = array_column(get(\CMI\Payment\Model\Source\CapturedStatus::class)->toOptionArray(), 'value');
+    check('choices: Processing, Paid, Delivered, Waiting CMI validation ... Custom',
+        array_slice($options, 0, 4) === ['processing', 'cmi_paid', 'cmi_delivered', 'cmi_awaiting_validation'] && end($options) === 'cmi_custom'
+        && !in_array('fraud', $options, true), implode(',', $options));
+    $db = get(\Magento\Framework\App\ResourceConnection::class)->getConnection();
+    $db->delete('sales_order_status_state', ['status = ?' => Settings::STATUS_CUSTOM]);
+    $db->delete('sales_order_status', ['status = ?' => Settings::STATUS_CUSTOM]);
+    $save = static function ($value, $name = '') {
+        $value = (string) $value;
+        $name = (string) $name;
+        $model = make(\CMI\Payment\Model\Config\Backend\CapturedStatus::class);
+        $model->setPath('payment/cmiecom/order_status')->setValue($value)->setData('fieldset_data', ['custom_status_label' => $name]);
+        $model->beforeSave();
+    };
+    check('Custom without a name refused', attempt(static function () use ($save) {
+        $save(Settings::STATUS_CUSTOM);
+    }) !== '');
+    $save(Settings::STATUS_CUSTOM, 'Payé par carte (CMI)');
+    $state = $db->fetchOne($db->select()->from('sales_order_status_state', ['state'])->where('status = ?', Settings::STATUS_CUSTOM));
+    check('Custom creates the status in the Processing state', $statuses->label(Settings::STATUS_CUSTOM) === 'Payé par carte (CMI)' && $state === 'processing', (string) $statuses->label(Settings::STATUS_CUSTOM));
+    $save(Settings::STATUS_CUSTOM, 'Paid by card');
+    check('Custom renames it', $statuses->label(Settings::STATUS_CUSTOM) === 'Paid by card');
+    $save(Settings::STATUS_DELIVERED);
+    check('Delivered created when chosen', $statuses->label(Settings::STATUS_DELIVERED) === 'Delivered');
+
+    setting('order_status', Settings::STATUS_CUSTOM);
+    $order = placeOrder();
+    pay($order, 'approve');
+    $order = order((int) $order->getId());
+    check('captured order: custom status', $order->getStatus() === Settings::STATUS_CUSTOM && $order->getState() === Order::STATE_PROCESSING, $order->getStatus());
+
+    setting('order_status', Settings::STATUS_DELIVERED);
+    setting('confirmation_mode', 'manual');
+    $prefix = get(Settings::class)->oidPrefix(1);
+    setting('oid_prefix', '');
+    $other = placeOrder();
+    pay($other, 'approve');
+    $otherId = (int) $other->getId();
+    check('no prefix: the CMI OrderId is the order number', transaction(order($otherId))->getOid() === order($otherId)->getIncrementId(), transaction(order($otherId))->getOid());
+    get(\CMI\Payment\Model\Service\AdminActions::class)->confirm(order($otherId), transaction(order($otherId)));
+    check('confirmed later: status after capture', order($otherId)->getStatus() === Settings::STATUS_DELIVERED, order($otherId)->getStatus());
+
+    setting('oid_prefix', $prefix);
+    setting('order_status', 'processing');
+    setting('confirmation_mode', 'automatic');
+};
+
 // ── Run ─────────────────────────────────────────────────────────────────────
 
 $wanted = array_slice($argv, 1) ?: array_keys($scenarios);

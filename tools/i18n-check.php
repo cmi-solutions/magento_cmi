@@ -68,13 +68,13 @@ foreach ($iterator as $file) {
         }
     }
 }
-// Status labels written by the data patch.
-foreach (['Awaiting CMI payment', 'CMI payment declined', 'CMI payment authorized (to confirm)'] as $label) {
+// Status labels written by the data patch and by the setting "Order status after capture".
+foreach (['Awaiting CMI payment', 'CMI payment declined', 'CMI payment authorized (to confirm)', 'Waiting CMI validation'] as $label) {
     $texts[$label] = true;
 }
 unset($texts['%1'], $texts['']);
 // Magento's own texts, translated by Magento's language packs: the module must not override them.
-foreach (['Place Order'] as $core) {
+foreach (['Place Order', 'Processing', 'Paid', 'Delivered', 'Back', 'Order', 'Refund', 'Confirm', 'Void'] as $core) {
     unset($texts[$core]);
 }
 ksort($texts);

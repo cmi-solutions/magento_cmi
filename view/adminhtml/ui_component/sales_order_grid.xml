@@ -31,5 +31,14 @@
                 </item>
             </argument>
         </column>
+        <actionsColumn name="cmi_actions" class="CMI\Payment\Ui\Component\Listing\Column\CmiActions">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="indexField" xsi:type="string">entity_id</item>
+                    <item name="label" xsi:type="string" translate="true">CMI actions</item>
+                    <item name="sortOrder" xsi:type="number">202</item>
+                </item>
+            </argument>
+        </actionsColumn>
     </columns>
 </listing>

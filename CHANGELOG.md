@@ -14,12 +14,14 @@ A major update, rewritten from version 1.4.7 (`cmi_cmiecom`) with the features o
 
 ### New
 
-- **Manage payments from Magento (Complete Kit)**, with Magento's own buttons: **Invoice > Capture Online** confirms a pre-authorization on CMI, **Cancel** (or **Void**) voids it, an online **Credit Memo** refunds it fully or partly, and **Check CMI** reads the payment's state at CMI (order page, and a mass action of the orders grid).
+- **CMI actions in the orders grid (Complete Kit):** a **CMI actions** column offers, for each order, **Check CMI** (always), **Confirm** and **Void** for a pre-authorized payment, and **Refund** (full or partial, with the amount to enter) for a captured one; the same buttons are in the order's **CMI payment** tab, and **Check CMI** is also a mass action. They use Magento's own invoice, cancellation and credit memo, so **Invoice > Capture Online**, **Cancel** and an online **Credit Memo** do the same.
+- **Order status after capture of your choice:** Processing, Paid, Delivered, Waiting CMI validation, or **Custom**, your own status created and named from the settings.
+- **Redirect page:** while the customer is sent to CMI, a page shows the shop, the order number, the order total and the amount charged in MAD.
 - **Safety checks before every action:** before confirming, voiding or refunding, the module checks with CMI that the payment belongs to the order, so it never acts on another website's payment.
 - **Stays in sync with the CMI back office:** a payment confirmed, voided or refunded in the CMI back office updates the order when you click **Check CMI**. A refund from Magento is refused until the order is up to date, so it can't use a wrong balance.
 - **Automatic status checks** (Complete Kit) of orders left awaiting payment, about 15 minutes, 1 h 15 and 7 h 15 after the customer was sent to CMI: a pre-authorized payment moves the order to **CMI payment authorized (to confirm)**, a captured one invoices it, and an order still not paid at the last check is cancelled.
 - **Refunds of orders in other currencies** are calculated in MAD from the amounts recorded at payment.
-- **Order number known by CMI:** orders are sent to CMI as a prefix followed by the order number (for example `MG7F3A-000000123`), shown on the order page and in the **CMI OrderId** column of the orders grid, with a **CMI payment** state column.
+- **Order number known by CMI:** the CMI OrderId is the Magento order number, shown on the order page and in the **CMI OrderId** column of the orders grid, with a **CMI payment** state column. An optional **Order ID prefix** keeps several shops sharing one CMI account apart.
 - **CMI payment tab** on the order page: OrderId, amount charged in MAD, card, state at CMI and the payment's history (callbacks, actions, checks).
 - **Old pre-authorization warning:** before confirming a pre-authorization older than 5 days, you're advised to inform the customer, to reduce the risk of chargebacks.
 - **"Pay again"** for the customer when a card payment is declined or not completed, on the result page and in the order details of their account.
@@ -35,15 +37,14 @@ A major update, rewritten from version 1.4.7 (`cmi_cmiecom`) with the features o
 | Change | What you may need to do |
 | --- | --- |
 | The **Callback** setting (*Server-to-server* / *Redirection automatique* / *Hybride*) is removed: CMI always calls the shop after each payment (server to server), and the page the customer comes back to only shows the result | Make sure CMI can reach your shop over HTTPS (see **Callback address** in the README). If you used *Redirection automatique* because CMI could not reach your shop, use the Complete Kit: **Check CMI** and the automatic checks update the orders |
-| In **Manual** confirmation, an approved payment moves the order to **CMI payment authorized (to confirm)** and is not invoiced (1.x invoiced it although it was only pre-authorized) | Confirm the payment with Invoice > Capture Online (Complete Kit) or in the CMI back office before shipping |
+| In **Manual** confirmation, an approved payment moves the order to **CMI payment authorized (to confirm)** and is not invoiced (1.x invoiced it although it was only pre-authorized) | Confirm the payment with **Confirm** in the CMI actions (Complete Kit) or in the CMI back office before shipping |
 | The order e-mail is sent once CMI approves the payment, with the invoice e-mail for a captured payment | Nothing |
 | The **Complete Kit** is a new setting. The API is used only with the Complete Kit and its credentials. Updated shops that had the API credentials start with the Complete Kit | Nothing, or choose the Standard Kit if you don't want the module to call the CMI API |
-| The CMI OrderId is the prefix followed by the order number, no longer the order number alone | If you use one CMI account on several websites, give each a different prefix. Orders paid with 1.x keep their old OrderId |
 | The **Cardholder Authentication** setting is removed: every payment goes through CMI's 3-D Secure page, which CMI requires | Nothing |
 | The **CMI platform** setting replaces typing the payment page address; **Payment page URL** and **CMI API URL** are only needed for an address CMI gives you | Nothing: updated shops keep their addresses, and their platform follows them |
 | Payments are made in MAD only: orders in other currencies are converted with Magento's rates to MAD | With another base currency than MAD, set the MAD rate in Stores > Currency Rates |
 | **Keep the cart on cancelled orders** is removed: the order is created before the payment, and the customer can **Pay again** | Nothing |
-| **Status of a new order** is replaced by **Order status after capture**, a status of the Processing state | Choose it again if you used another one than Processing |
+| **Status of a new order** is replaced by **Order status after capture**: Processing, Paid, Delivered, Waiting CMI validation, or your own (Custom), all statuses of the Processing state | Choose it again if you used another one than Processing |
 | A store key containing the word "SKS" can't be saved | Ask CMI for a new key if yours contains it |
 | A customer whose billing name has no Latin letter (for example typed in Arabic) is asked to enter it in Latin letters | Nothing |
 | The settings page no longer loads Font Awesome | Nothing |

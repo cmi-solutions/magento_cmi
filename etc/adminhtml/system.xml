@@ -97,14 +97,24 @@
                     <field id="confirmation_mode" translate="label comment" type="select" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Payment confirmation</label>
                         <source_model>CMI\Payment\Model\Source\ConfirmationMode</source_model>
-                        <comment>Automatic: the payment is captured as soon as the customer pays. Manual: the payment is only pre-authorized; confirm it later with Invoice > Capture Online (Complete Kit) or in the CMI back office.</comment>
+                        <comment>Automatic: the payment is captured as soon as the customer pays. Manual: the payment is only pre-authorized; confirm it later with Confirm in the CMI actions of the orders list or of the order (Complete Kit), or in the CMI back office.</comment>
                         <config_path>payment/cmiecom/confirmation_mode</config_path>
                     </field>
                     <field id="order_status" translate="label comment" type="select" sortOrder="60" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Order status after capture</label>
                         <source_model>CMI\Payment\Model\Source\CapturedStatus</source_model>
-                        <comment>Status of an order once its payment is captured. To use your own status, create it in Stores > Order Status and assign it to the Processing state.</comment>
+                        <backend_model>CMI\Payment\Model\Config\Backend\CapturedStatus</backend_model>
+                        <comment>Status of an order once its payment is captured. Choose "Custom" to create your own status.</comment>
                         <config_path>payment/cmiecom/order_status</config_path>
+                    </field>
+                    <field id="custom_status_label" translate="label comment" type="text" sortOrder="61" showInDefault="1" showInWebsite="1" showInStore="0">
+                        <label>Custom status name</label>
+                        <comment>Name of your status, for example "Paid by card (CMI)". You can rename it here later.</comment>
+                        <validate>validate-length maximum-length-64</validate>
+                        <config_path>payment/cmiecom/custom_status_label</config_path>
+                        <depends>
+                            <field id="order_status">cmi_custom</field>
+                        </depends>
                     </field>
                     <field id="auto_redirect" translate="label comment" type="select" sortOrder="70" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Automatic redirect</label>
@@ -119,7 +129,7 @@
                     </field>
                     <field id="oid_prefix" translate="label comment" type="text" sortOrder="90" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Order ID prefix</label>
-                        <comment>Generated at installation. Orders appear in the CMI back office as this prefix followed by the order number, for example MG7F3A-000000123. If several websites use the same CMI account, give each a different prefix.</comment>
+                        <comment>Leave empty: orders appear in the CMI back office with their Magento order number, for example 000000123. Only if several shops or websites use the same CMI account, give each a different prefix (for example SHOP1-), so their order numbers never collide.</comment>
                         <backend_model>CMI\Payment\Model\Config\Backend\OidPrefix</backend_model>
                         <config_path>payment/cmiecom/oid_prefix</config_path>
                     </field>

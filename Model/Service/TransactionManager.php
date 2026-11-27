@@ -260,7 +260,7 @@ class TransactionManager
             return $verified->code === 'verification_failed' && !$lastCheck ? 'retry' : 'not_captured';
         }
         $transStat = (string) $status['TRANS_STAT'];
-        $transaction->setData('trans_stat', substr($transStat, 0, 8));
+        $transaction->setData('trans_stat', (string) substr($transStat, 0, 8));
         $this->repository->save($transaction);
         if (PaymentState::isCapturedTransStat($transStat)) {
             $this->repository->log($transaction, Repo::LOG_INFO, $this->t('Capture check: CMI confirms the payment is captured.'));
@@ -340,7 +340,7 @@ class TransactionManager
         $procCode = trim((string) $status['ProcReturnCode']);
         $transId = $this->na((string) $status['TransId']);
         $authCode = $this->na((string) $status['AuthCode']);
-        $transaction->setData('trans_stat', substr($transStat, 0, 8));
+        $transaction->setData('trans_stat', (string) substr($transStat, 0, 8));
 
         // Voided on CMI.
         if ($transStat === 'V') {
@@ -390,7 +390,7 @@ class TransactionManager
                 $transaction->setData('preauth_at', $authTime);
                 $this->repository->save($transaction);
             }
-            $message = $this->t('Check CMI: the payment is pre-authorized on CMI (AuthCode: %1, TransId: %2). Confirm it (Invoice > Capture Online) to capture the funds; do not ship before.', $authCode, $transId);
+            $message = $this->t('Check CMI: the payment is pre-authorized on CMI (AuthCode: %1, TransId: %2). Confirm it (Confirm in the CMI actions) to capture the funds; do not ship before.', $authCode, $transId);
             if ($order && $this->orders->isAwaiting($order)) {
                 $this->orders->markPreauthorized($order, $transaction, $status, $message);
             }

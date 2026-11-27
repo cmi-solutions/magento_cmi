@@ -35,6 +35,17 @@ class Settings
     const STATUS_AWAITING = 'cmi_pending';
     const STATUS_DECLINED = 'cmi_declined';
     const STATUS_PREAUTHORIZED = 'cmi_preauthorized';
+    /** Statuses offered for captured payments (all of the "processing" state), created when chosen. */
+    const STATUS_PAID = 'cmi_paid';
+    const STATUS_DELIVERED = 'cmi_delivered';
+    const STATUS_AWAITING_VALIDATION = 'cmi_awaiting_validation';
+    /** The merchant's own status for captured payments, named in the settings. */
+    const STATUS_CUSTOM = 'cmi_custom';
+    const CAPTURED_STATUS_LABELS = [
+        self::STATUS_PAID => 'Paid',
+        self::STATUS_DELIVERED => 'Delivered',
+        self::STATUS_AWAITING_VALIDATION => 'Waiting CMI validation',
+    ];
 
     /** CMI's addresses for each platform: the payment page and the XML API. */
     const PLATFORM_URLS = [

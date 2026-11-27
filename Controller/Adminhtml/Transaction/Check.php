@@ -9,12 +9,13 @@
 
 namespace CMI\Payment\Controller\Adminhtml\Transaction;
 
+use CMI\Payment\Model\Service\AdminActions;
+use CMI\Payment\Model\Transaction;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Sales\Model\Order;
 
-/**
- * Check CMI: reads the payment's state at CMI and brings the order in line (order page button,
- * protected by the admin URL key, and the CMI payment tab, by the form key).
- */
+/** Check CMI: reads the payment's state at CMI and updates the order. */
 class Check extends AbstractAction
 {
     /**
@@ -22,20 +23,13 @@ class Check extends AbstractAction
      */
     public function execute()
     {
-        $order = $this->order();
-        $transaction = $order ? $this->transaction($order) : null;
-        if (!$order || !$transaction) {
-            $this->messageManager->addErrorMessage(__('No CMI payment was found for this order.'));
+        return $this->run(AdminActions::CHECK, function (Order $order, Transaction $transaction) {
+            $result = $this->manager->check($transaction);
+            if (!$result->success) {
+                throw new LocalizedException(__('%1', $result->message));
+            }
 
-            return $this->back($order);
-        }
-        $result = $this->manager->check($transaction);
-        if ($result->success) {
-            $this->messageManager->addSuccessMessage($result->message);
-        } else {
-            $this->messageManager->addErrorMessage($result->message);
-        }
-
-        return $this->back($order);
+            return $result->message;
+        });
     }
 }

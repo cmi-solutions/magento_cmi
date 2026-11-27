@@ -49,17 +49,29 @@ $panel = $block->getPanel();
             </tbody>
         </table>
 
-        <?php if ($block->canCheck()): ?>
+        <?php if ($panel['actions']): ?>
             <div class="actions" style="margin: 15px 0;">
-                <form method="post" action="<?= $block->escapeUrl($panel['check_url']) ?>" style="display: inline;">
-                    <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getFormKey()) ?>">
-                    <button type="submit" class="action-secondary" id="cmi-check"><span><?= $block->escapeHtml(__('Check CMI')) ?></span></button>
-                </form>
-                <?php if ($panel['can_void_at_cmi']): ?>
-                    <form method="post" action="<?= $block->escapeUrl($panel['void_url']) ?>" style="display: inline;"
-                          onsubmit="return confirm('<?= $block->escapeHtml($block->escapeJsQuote(__('Void this pre-authorization on CMI? The customer will not be charged.'))) ?>');">
+                <?php if (in_array('confirm', $panel['actions'], true)): ?>
+                    <form method="post" action="<?= $block->escapeUrl($panel['confirm_url']) ?>" style="display: inline;"
+                          onsubmit="return confirm('<?= $block->escapeHtml($block->escapeJsQuote(__('Capture this pre-authorized payment on CMI? The order is invoiced.'))) ?>');">
                         <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getFormKey()) ?>">
-                        <button type="submit" class="action-secondary" id="cmi-void"><span><?= $block->escapeHtml(__('Void at CMI')) ?></span></button>
+                        <button type="submit" class="action-primary" id="cmi-confirm"><span><?= $block->escapeHtml(__('Confirm')) ?></span></button>
+                    </form>
+                <?php endif; ?>
+                <?php if (in_array('void', $panel['actions'], true)): ?>
+                    <form method="post" action="<?= $block->escapeUrl($panel['void_url']) ?>" style="display: inline;"
+                          onsubmit="return confirm('<?= $block->escapeHtml($block->escapeJsQuote(__('Void this pre-authorization on CMI and cancel the order? The customer will not be charged.'))) ?>');">
+                        <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getFormKey()) ?>">
+                        <button type="submit" class="action-secondary" id="cmi-void"><span><?= $block->escapeHtml(__('Void')) ?></span></button>
+                    </form>
+                <?php endif; ?>
+                <?php if (in_array('refund', $panel['actions'], true)): ?>
+                    <a class="action-secondary" id="cmi-refund" href="<?= $block->escapeUrl($panel['refund_url']) ?>"><span><?= $block->escapeHtml(__('Refund')) ?></span></a>
+                <?php endif; ?>
+                <?php if (in_array('check', $panel['actions'], true)): ?>
+                    <form method="post" action="<?= $block->escapeUrl($panel['check_url']) ?>" style="display: inline;">
+                        <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getFormKey()) ?>">
+                        <button type="submit" class="action-secondary" id="cmi-check"><span><?= $block->escapeHtml(__('Check CMI')) ?></span></button>
                     </form>
                 <?php endif; ?>
             </div>

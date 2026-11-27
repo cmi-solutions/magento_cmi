@@ -204,7 +204,7 @@ class CmiProtocol
      */
     public static function sanitizeOid($rawOid)
     {
-        return substr((string) preg_replace('/[^a-zA-Z0-9_-]/', '', self::withoutAccents($rawOid)), 0, self::OID_MAX_LENGTH);
+        return (string) substr((string) preg_replace('/[^a-zA-Z0-9_-]/', '', self::withoutAccents($rawOid)), 0, self::OID_MAX_LENGTH);
     }
 
     /**

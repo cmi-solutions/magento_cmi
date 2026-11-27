@@ -12,13 +12,15 @@ namespace CMI\Payment\Model\Config\Backend;
 use CMI\Payment\Model\Payment\TransactionGuard;
 use Magento\Framework\App\Config\Value;
 
-/** The Order ID prefix: only the characters CMI accepts, 20 at most; a new one when emptied. */
+/**
+ * The optional Order ID prefix: only the characters CMI accepts, 20 at most. Empty (the default):
+ * the OrderId sent to CMI is the Magento order number itself.
+ */
 class OidPrefix extends Value
 {
     public function beforeSave()
     {
-        $prefix = TransactionGuard::sanitizeOidPrefix((string) $this->getValue());
-        $this->setValue($prefix !== '' ? $prefix : TransactionGuard::generateOidPrefix());
+        $this->setValue(TransactionGuard::sanitizeOidPrefix((string) $this->getValue()));
 
         return parent::beforeSave();
     }

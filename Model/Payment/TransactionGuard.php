@@ -36,25 +36,6 @@ class TransactionGuard
     const PREFIX_MAX_LENGTH = 20;
 
     /**
-     * Random prefix for a new install, e.g. "MG7F3A-".
-     *
-     * @return string
-     */
-    public static function generateOidPrefix()
-    {
-        // random_bytes() arrived in PHP 7.0; the prefix only has to differ between shops.
-        if (function_exists('random_bytes')) {
-            $bytes = random_bytes(2);
-        } elseif (function_exists('openssl_random_pseudo_bytes')) {
-            $bytes = openssl_random_pseudo_bytes(2);
-        } else {
-            $bytes = substr(hash('sha256', uniqid('', true), true), 0, 2);
-        }
-
-        return 'MG' . strtoupper(bin2hex($bytes)) . '-';
-    }
-
-    /**
      * Only the characters CMI accepts in an OrderId; 20 characters at most.
      *
      * @param string $prefix
@@ -62,7 +43,8 @@ class TransactionGuard
      */
     public static function sanitizeOidPrefix($prefix)
     {
-        return substr((string) preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix), 0, self::PREFIX_MAX_LENGTH);
+        // (string): PHP 5's substr() of an empty string is false, not "".
+        return (string) substr((string) preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix), 0, self::PREFIX_MAX_LENGTH);
     }
 
     /**
@@ -77,7 +59,7 @@ class TransactionGuard
         $prefix = self::sanitizeOidPrefix($prefix);
         $base = (string) preg_replace('/[^a-zA-Z0-9_-]/', '', $base);
 
-        return $prefix . substr($base, 0, 64 - strlen($prefix));
+        return $prefix . (string) substr($base, 0, 64 - strlen($prefix));
     }
 
     /**

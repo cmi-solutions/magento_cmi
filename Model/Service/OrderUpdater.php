@@ -319,7 +319,7 @@ class OrderUpdater
         $details = [];
         foreach (['oid', 'ReturnOid', 'Response', 'ProcReturnCode', 'ErrMsg', 'TransId', 'HostRefNum', 'AuthCode', 'mdStatus', 'MaskedPan', 'EXTRA_CARDBRAND', 'amount', 'currency', 'TRANS_STAT', 'CHARGE_TYPE_CD'] as $field) {
             if (isset($answer[$field]) && is_scalar($answer[$field]) && trim((string) $answer[$field]) !== '') {
-                $details[$field] = substr(strip_tags((string) $answer[$field]), 0, 255);
+                $details[$field] = (string) substr(strip_tags((string) $answer[$field]), 0, 255);
             }
         }
 

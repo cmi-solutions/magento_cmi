@@ -158,7 +158,7 @@ class Transaction extends AbstractModel
         $data = array_intersect_key($this->getLastResponse(), ['MaskedPan' => true, 'EXTRA_CARDBRAND' => true]);
         foreach (self::KEPT_FIELDS as $field) {
             if (isset($answer[$field]) && is_scalar($answer[$field]) && trim((string) $answer[$field]) !== '') {
-                $data[$field] = substr(strip_tags(trim((string) $answer[$field])), 0, 255);
+                $data[$field] = (string) substr(strip_tags(trim((string) $answer[$field])), 0, 255);
             }
         }
         $this->setData('last_response', (string) json_encode($data));
@@ -171,7 +171,7 @@ class Transaction extends AbstractModel
      */
     public function cardLastDigits()
     {
-        return substr((string) preg_replace('/\D/', '', (string) (isset($this->getLastResponse()['MaskedPan']) ? $this->getLastResponse()['MaskedPan'] : '')), -4);
+        return (string) substr((string) preg_replace('/\D/', '', (string) (isset($this->getLastResponse()['MaskedPan']) ? $this->getLastResponse()['MaskedPan'] : '')), -4);
     }
 
     /**

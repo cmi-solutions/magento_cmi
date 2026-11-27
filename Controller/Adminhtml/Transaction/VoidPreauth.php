@@ -9,14 +9,14 @@
 
 namespace CMI\Payment\Controller\Adminhtml\Transaction;
 
-use CMI\Payment\Model\Payment\PaymentState;
-use Magento\Framework\Controller\ResultInterface;
-use Magento\Framework\Exception\NotFoundException;
+use CMI\Payment\Model\Service\AdminActions;
+use CMI\Payment\Model\Transaction;
+use Magento\Sales\Model\Order;
 
 /**
- * Void at CMI: voids a pre-authorization that Magento no longer manages, for example one
- * approved by CMI after the order was cancelled. Orders with an open authorization use
- * Magento's own Cancel and Void.
+ * Void (CMI actions): voids a pre-authorization on CMI by cancelling the order, or on CMI only
+ * when the order can no longer be cancelled (for example a payment approved by CMI after the
+ * order was cancelled). Opened with a link (Magento 2.0's orders grid), it asks first.
  */
 class VoidPreauth extends AbstractAction
 {
@@ -25,32 +25,18 @@ class VoidPreauth extends AbstractAction
      */
     public function execute()
     {
-        // Magento 2.0 to 2.2 do not restrict actions to an HTTP method.
         if (!$this->getRequest()->isPost()) {
-            throw new NotFoundException(__('Page not found.'));
-        }
-        $order = $this->order();
-        $transaction = $order ? $this->transaction($order) : null;
-        if (!$order || !$transaction || $transaction->getPaymentState() !== PaymentState::PRE_CONFIRMATION_REQUIRED) {
-            $this->messageManager->addErrorMessage(__('This order has no CMI pre-authorization to void.'));
+            $order = $this->order();
 
-            return $this->back($order);
-        }
-        $authorization = $order->getPayment()->getAuthorizationTransaction();
-        if ($authorization && !$authorization->getIsClosed()) {
-            $this->messageManager->addErrorMessage(__('Use the Cancel (or Void) button of the order: it voids the pre-authorization on CMI.'));
-
-            return $this->back($order);
-        }
-        $result = $this->manager->void($transaction);
-        if ($result->success) {
-            $order->addStatusHistoryComment($result->message);
-            $this->orderRepository->save($order);
-            $this->messageManager->addSuccessMessage($result->message);
-        } else {
-            $this->messageManager->addErrorMessage($result->message);
+            return $this->confirmation(
+                (string) __('Void the payment'),
+                (string) __('Void the pre-authorization of order #%1 on CMI and cancel the order? The customer will not be charged.', $order ? $order->getIncrementId() : ''),
+                (string) __('Void')
+            );
         }
 
-        return $this->back($order);
+        return $this->run(AdminActions::VOID, function (Order $order, Transaction $transaction) {
+            return $this->actions->void($order, $transaction);
+        });
     }
 }
