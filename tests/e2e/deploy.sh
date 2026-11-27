@@ -26,7 +26,7 @@ docker exec "$container" chown -R www-data:www-data /var/www/html/app/code/CMI
 # The mock's internal CA (Caddy), so the module's https:// API calls are verified for real.
 docker exec "$container" sh -c 'cp /cmi-ca/caddy/pki/authorities/local/root.crt /usr/local/share/ca-certificates/cmi-test.crt && chmod 644 /usr/local/share/ca-certificates/cmi-test.crt && update-ca-certificates >/dev/null 2>&1 || true'
 
-tar -C "$here" -cf - bootstrap.php configure.php harness.php admin-acl.php upgrade-prepare.php upgrade-check.php \
+tar -C "$here" -cf - bootstrap.php configure.php harness.php admin-acl.php upgrade-prepare.php upgrade-check.php xml-check.php \
   | docker exec -i "$container" sh -c 'mkdir -p /cmi-tests && tar -C /cmi-tests -xf -'
 
 docker exec -u www-data "$container" sh -c 'cd /var/www/html && php bin/magento module:enable CMI_Payment -q && php bin/magento setup:upgrade --keep-generated -q && rm -rf generated/code/CMI generated/metadata/* var/view_preprocessed pub/static/frontend pub/static/adminhtml && php bin/magento cache:flush -q'

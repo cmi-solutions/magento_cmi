@@ -37,12 +37,6 @@ class TransactionGuard
 
     public const PREFIX_MAX_LENGTH = 20;
 
-    /** Random prefix for a new install, e.g. "MG7F3A-". */
-    public static function generateOidPrefix(): string
-    {
-        return 'MG' . strtoupper(bin2hex(random_bytes(2))) . '-';
-    }
-
     /** Only the characters CMI accepts in an OrderId; 20 characters at most. */
     public static function sanitizeOidPrefix(string $prefix): string
     {

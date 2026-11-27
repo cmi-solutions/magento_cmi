@@ -14,6 +14,7 @@ namespace CMI\Payment\Block\Adminhtml\Order\View\Tab;
 use CMI\Payment\Model\Config\Settings;
 use CMI\Payment\Model\Payment\PaymentState;
 use CMI\Payment\Model\Protocol\CmiProtocol;
+use CMI\Payment\Model\Service\AdminActions;
 use CMI\Payment\Model\Service\LegacyTransactions;
 use CMI\Payment\Model\Service\TransactionManager;
 use CMI\Payment\Model\Source\PaymentStateOptions;
@@ -27,7 +28,7 @@ use Magento\Sales\Model\Order;
 
 /**
  * "CMI payment" tab of the order page: the OrderId, amounts and state at CMI, the payment's
- * history, and what the merchant can do (Check CMI, Void at CMI).
+ * history, and the CMI actions (Check CMI, Confirm, Void, Refund), as in the orders grid.
  */
 class CmiPayment extends Template implements TabInterface
 {
@@ -46,6 +47,8 @@ class CmiPayment extends Template implements TabInterface
     private $manager;
     /** @var PaymentStateOptions */
     private $states;
+    /** @var AdminActions */
+    private $actions;
     /** @var Transaction|null|false */
     private $transaction = false;
 
@@ -57,6 +60,7 @@ class CmiPayment extends Template implements TabInterface
         Settings $settings,
         TransactionManager $manager,
         PaymentStateOptions $states,
+        AdminActions $actions,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -66,6 +70,7 @@ class CmiPayment extends Template implements TabInterface
         $this->settings = $settings;
         $this->manager = $manager;
         $this->states = $states;
+        $this->actions = $actions;
     }
 
     public function getOrder(): ?Order
@@ -105,7 +110,7 @@ class CmiPayment extends Template implements TabInterface
         $balance = $transaction->balance();
         $last = $transaction->getLastResponse();
         $api = $this->settings->isApiEnabled($storeId);
-        $authorization = $order->getPayment() ? $order->getPayment()->getAuthorizationTransaction() : false;
+        $id = ['order_id' => (int) $order->getId()];
 
         return [
             'oid' => $transaction->getOid(),
@@ -121,24 +126,25 @@ class CmiPayment extends Template implements TabInterface
             'card' => $transaction->cardLastDigits() !== '' ? trim($transaction->cardBrand() . ' **** ' . $transaction->cardLastDigits()) : '',
             'api' => $api,
             'preauth_days' => $state === PaymentState::PRE_CONFIRMATION_REQUIRED ? $this->manager->preauthWarningDays($transaction, false) : 0,
-            'can_void_at_cmi' => $api && $state === PaymentState::PRE_CONFIRMATION_REQUIRED && !($authorization && !$authorization->getIsClosed()),
-            'hint' => $this->hint($state, $api, (bool) ($authorization && !$authorization->getIsClosed())),
-            'check_url' => $this->getUrl('cmi/transaction/check', ['order_id' => (int) $order->getId()]),
-            'void_url' => $this->getUrl('cmi/transaction/voidPreauth', ['order_id' => (int) $order->getId()]),
+            'actions' => array_values(array_filter(AdminActions::forState($state, $api), function (string $action): bool {
+                return $this->actions->isAllowed($action);
+            })),
+            'hint' => $this->hint($state, $api),
+            'check_url' => $this->getUrl('cmi/transaction/check', $id),
+            'confirm_url' => $this->getUrl('cmi/transaction/confirm', $id),
+            'void_url' => $this->getUrl('cmi/transaction/voidPreauth', $id),
+            'refund_url' => $this->getUrl('cmi/transaction/refund', $id),
             'logs' => $this->repository->logs($transaction),
         ];
     }
 
-    private function hint(string $state, bool $api, bool $openAuthorization): string
+    private function hint(string $state, bool $api): string
     {
         if (!$api) {
             return (string) __('CMI Standard Kit: confirm, void and refund payments in the CMI back office, then record them in Magento (invoice with Capture Offline, Cancel, credit memo with Refund Offline). The Complete Kit does it from here.');
         }
-        if ($state === PaymentState::PRE_CONFIRMATION_REQUIRED && $openAuthorization) {
-            return (string) __('To confirm the payment, create the invoice with Capture Online. To void it, click Cancel (or Void).');
-        }
-        if ($state === PaymentState::CONFIRMED) {
-            return (string) __('To refund, open the invoice and create a credit memo with Refund (online): the amount is refunded on CMI.');
+        if ($state === PaymentState::PRE_CONFIRMATION_REQUIRED) {
+            return (string) __('Confirm captures the payment on CMI and invoices the order. Void cancels the order on CMI and in Magento: the customer is not charged.');
         }
 
         return '';

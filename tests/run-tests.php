@@ -240,7 +240,6 @@ same('prefix cleaned', 'SHOP2-', TransactionGuard::sanitizeOidPrefix('SHOP 2-'))
 same('prefix limited to 20', 20, strlen(TransactionGuard::sanitizeOidPrefix(str_repeat('A', 30))));
 same('prefix applied', 'PS7F3A-XKBKNABJK', TransactionGuard::applyOidPrefix('PS7F3A-', 'XKBKNABJK'));
 same('prefixed OrderId within 64', 64, strlen(TransactionGuard::applyOidPrefix('PS7F3A-', str_repeat('9', 80))));
-check('generated prefix format', (bool) preg_match('/^MG[0-9A-F]{4}-$/', TransactionGuard::generateOidPrefix()));
 check('store key with SKS refused', !TransactionGuard::isValidStoreKey('abcsks9') && TransactionGuard::isValidStoreKey('S-K-S'));
 same('centimes', 108289, TransactionGuard::toMinorUnits(1082.89));
 

@@ -54,6 +54,8 @@ docker compose down -v           # remove everything
 | `test-mode` | test platform shown at checkout, on the paid order and in an admin system message; none of it in production |
 | `settings-hosts` | only CMI's https hosts accepted for its addresses, unless the deployment allows others |
 | `encoded-oid` | an OrderId rewritten with HTML entities keeps its signature but resolves only to its own order; malformed OrderIds refused |
+| `admin-actions` | the CMI actions (orders grid, CMI tab): actions offered per payment state, Confirm (captured, invoiced, refused twice), Refund of 50 then of the rest, over-refund refused, Void (voided, order cancelled), Refund of everything at once (items refunded, order closed) |
+| `captured-status` | "Order status after capture": the choices (Suspected Fraud never), Custom refused without a name, created in the Processing state, renamed; captured orders get the chosen status, also when confirmed later; without an Order ID prefix the CMI OrderId is the order number |
 
 `admin-acl.php` (run in a shop: `docker compose exec -u www-data m237 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can.
 

@@ -22,9 +22,11 @@ This branch is the **Magento 2.3.0 to 2.3.7** package (including the 2.3.7 secur
 - **Secure hosted payment:** customers enter their card details on CMI's 3-D Secure page, never on your shop.
 - **Test and production platforms:** one setting switches between CMI's test platform and real payments; the settings page and every order show when the shop is in test mode.
 - **Automatic or manual capture:** capture the payment immediately, or pre-authorize it and confirm it later.
-- **Manage payments from Magento** (Complete Kit), with Magento's own buttons: confirm a pre-authorization with **Invoice > Capture Online**, void it with **Cancel** (or **Void**), refund fully or partly with an online **Credit Memo**, and read a payment's state at CMI with **Check CMI** (order page, and for several orders at once in the orders grid).
+- **CMI actions in the orders grid** (Complete Kit): a **CMI actions** column offers, for each order, **Check CMI** (always), **Confirm** and **Void** for a pre-authorized payment, and **Refund** (full or partial) for a captured one. The same buttons are in the order's **CMI payment** tab. They work through Magento's own invoice, cancellation and credit memo, so Magento's **Invoice > Capture Online**, **Cancel** and online **Credit Memo** do the same.
+- **Order status after capture of your choice:** Processing, Paid, Delivered, Waiting CMI validation, or **Custom** (your own status, named in the settings).
 - **Payments in MAD:** orders in other currencies are converted to MAD, show both amounts on CMI's page, and are refunded using the rate applied at payment.
-- **Order number known by CMI:** each order is sent as a prefix followed by its order number, shown on the order page and in a **CMI OrderId** column of the orders grid (with the payment's state).
+- **Order number known by CMI:** the CMI OrderId is the Magento order number, shown on the order page and in a **CMI OrderId** column of the orders grid (with the payment's state).
+- **Clear redirect page:** while the customer is sent to CMI, a page shows the shop, the order number and the amount charged.
 - **Safe with several websites:** if one CMI account is used by several websites, the module never acts on another website's payment.
 - **Stays in sync with the CMI back office:** a payment confirmed, voided or refunded in the CMI back office updates the order when you click **Check CMI**.
 - **Automatic status checks** (Complete Kit) of orders left awaiting payment, with Magento's cron.
@@ -84,10 +86,10 @@ Go to **Stores > Configuration > Sales > Payment Methods > CMI - bank card payme
 | CMI kit | **Standard Kit:** the merchant manages payments in the CMI back office. **Complete Kit:** also confirm, void, refund and check payments from Magento, and orders left awaiting payment are checked automatically. It needs the API credentials provided by CMI. |
 | CMI API URL, API username, API password | Complete Kit only, provided by CMI. Leave the URL empty to use the platform's (`https://payment.cmi.co.ma/fim/api`). |
 | Payment confirmation | **Automatic:** the payment is captured as soon as the customer pays. **Manual:** the payment is only pre-authorized; confirm it later. |
-| Order status after capture | Status of an order once its payment is captured (default: Processing). To use your own, create it in **Stores > Order Status** and assign it to the Processing state. |
+| Order status after capture | Status of an order once its payment is captured: **Processing** (default), **Paid**, **Delivered**, **Waiting CMI validation**, any other status you assigned to the Processing state, or **Custom**: enter its name in **Custom status name** and save to create your own status (rename it there later). All are statuses of Magento's Processing state, so invoices, shipments and credit memos work as usual. |
 | Automatic redirect | Sends customers back to the shop as soon as the payment is finished. |
 | Payment page language | The store's language, or always French, English or Arabic. |
-| Order ID prefix | Generated at installation. Orders appear in the CMI back office as this prefix followed by the order number, for example `MG7F3A-000000123`. If several websites use the same CMI account, give each a different prefix. |
+| Order ID prefix | Leave empty: orders appear in the CMI back office with their Magento order number, for example `000000123`. Only if several shops or websites use the same CMI account, give each a different prefix (for example `SHOP1-`), so their order numbers never collide. |
 
 ### Currencies
 
@@ -99,18 +101,18 @@ CMI charges in MAD. With MAD as base currency, orders in other display currencie
 | --- | --- |
 | The customer clicks **Place Order**: the order is created and the customer is sent to CMI's page | **Awaiting CMI payment** (Pending Payment state). The order e-mail is sent once CMI approves the payment |
 | CMI approves the payment, automatic confirmation | Invoiced and paid, status **Processing** (or the one chosen) |
-| CMI approves the payment, manual confirmation | **CMI payment authorized (to confirm)**: confirm it with Invoice > Capture Online before shipping |
+| CMI approves the payment, manual confirmation | **CMI payment authorized (to confirm)**: **Confirm** it before shipping |
 | CMI declines the payment | **CMI payment declined**: the customer can pay again |
 | The customer clicks **Cancel** on CMI's page | Cancelled, if CMI shows no payment |
 
 | To... | Do this (Complete Kit) | Standard Kit |
 | --- | --- | --- |
-| Confirm a pre-authorization | **Invoice** with **Capture Online** (the whole order) | Confirm it in the CMI back office, then Invoice with **Capture Offline** |
-| Void a pre-authorization | **Cancel** (voids and cancels) or **Void** | Void it in the CMI back office, then **Cancel** |
-| Refund | Open the invoice, **Credit Memo** > **Refund** (full or partial) | Refund it in the CMI back office, then **Refund Offline** |
-| Read the state at CMI | **Check CMI** (order page, or mass action in the orders grid) | The CMI back office |
+| Confirm a pre-authorization | **Confirm** in the **CMI actions** column of the orders grid or in the order's CMI payment tab: the payment is captured on CMI and the order invoiced (same as **Invoice** with **Capture Online**) | Confirm it in the CMI back office, then Invoice with **Capture Offline** |
+| Void a pre-authorization | **Void** in the CMI actions: voided on CMI and the order cancelled, items back in stock (same as **Cancel**) | Void it in the CMI back office, then **Cancel** |
+| Refund | **Refund** in the CMI actions: enter the amount (the whole remaining amount by default; less for a partial refund); a credit memo is created and the amount refunded on CMI | Refund it in the CMI back office, then **Refund Offline** |
+| Read the state at CMI | **Check CMI** in the CMI actions (or the mass action for several orders) | The CMI back office |
 
-The **CMI payment** tab of each order shows its CMI OrderId, the amount charged in MAD, the card, the state at CMI and the payment's history.
+The CMI actions are shown to admin users with the **CMI payment** permission (Stores > User Roles: Sales > Operations > Orders > Actions); Confirm, Void and Refund also need Magento's own Invoice, Cancel and Credit Memos permissions. The **CMI payment** tab of each order shows its CMI OrderId, the amount charged in MAD, the card, the state at CMI and the payment's history.
 
 ## Test mode
 
@@ -118,7 +120,7 @@ Test the module on CMI's test platform before taking real orders. No card is cha
 
 1. Ask CMI for **test credentials** (test Client ID, store key and, for the Complete Kit, API credentials) and the **test cards** to use with them.
 2. Choose **CMI platform: Test** and enter the test credentials. The settings page then shows a "Test mode" warning, and each order's CMI payment tab shows a **Test mode** badge.
-3. Place orders and pay with the test cards: an approved payment, a declined payment, and a click on **Cancel** on CMI's page. With the Complete Kit, try Capture Online, Cancel, Credit Memo and Check CMI.
+3. Place orders and pay with the test cards: an approved payment, a declined payment, and a click on **Cancel** on CMI's page. With the Complete Kit, try the CMI actions: Confirm, Void, Refund (full and partial) and Check CMI.
 
    CMI's test platform must reach your shop too (see [Callback address](#callback-address)). On a shop it cannot reach, such as one on `localhost`, orders stay **Awaiting CMI payment** after the payment: with the Complete Kit, click **Check CMI** to update them.
 4. When everything works, choose **CMI platform: Production**, enter your production credentials, and save.
@@ -163,7 +165,7 @@ Your settings are moved to the new ones during `setup:upgrade` (the store key an
 - **"To pay by card with CMI, please enter your name in Latin letters":** CMI only receives names in Latin letters; the customer must edit their billing address.
 - **CMI's page refuses the payment, or the payment history shows "invalid signature":** the store key is not the one set in your CMI merchant center, or the Client ID and store key are from different platforms (test and production).
 - **The order stays Awaiting CMI payment:** CMI could not reach your shop. Check the [callback address](#callback-address) requirements, then use **Check CMI**.
-- **Capture Online, Void or online refunds are refused:** they need the Complete Kit with its API credentials. With the Standard Kit, do them in the CMI back office and use Magento's offline options.
+- **Confirm, Void or Refund are missing or refused:** they need the Complete Kit with its API credentials. With the Standard Kit, do them in the CMI back office and use Magento's offline options.
 - Technical messages are written to `var/log/cmi_payment.log`, and each payment's history is in the **CMI payment** tab of its order.
 
 ## Uninstallation

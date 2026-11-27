@@ -36,5 +36,11 @@
                 <visible>true</visible>
             </settings>
         </column>
+        <actionsColumn name="cmi_actions" class="CMI\Payment\Ui\Component\Listing\Column\CmiActions" sortOrder="202">
+            <settings>
+                <label translate="true">CMI actions</label>
+                <indexField>entity_id</indexField>
+            </settings>
+        </actionsColumn>
     </columns>
 </listing>

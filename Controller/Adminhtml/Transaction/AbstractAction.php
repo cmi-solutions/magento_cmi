@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace CMI\Payment\Controller\Adminhtml\Transaction;
 
 use CMI\Payment\Model\Config\Settings;
+use CMI\Payment\Model\Service\AdminActions;
 use CMI\Payment\Model\Service\LegacyTransactions;
 use CMI\Payment\Model\Service\TransactionManager;
 use CMI\Payment\Model\Transaction;
@@ -24,7 +25,11 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Order;
 
-/** Actions of the CMI payment tab, allowed by the "CMI payment" permission. */
+/**
+ * CMI actions of the orders grid and of the order's CMI tab, allowed by the "CMI payment"
+ * permission (and, for Confirm, Void and Refund, Magento's own invoice, cancel and credit memo
+ * permissions).
+ */
 abstract class AbstractAction extends Action
 {
     public const ADMIN_RESOURCE = 'CMI_Payment::actions';
@@ -37,19 +42,23 @@ abstract class AbstractAction extends Action
     protected $legacy;
     /** @var TransactionManager */
     protected $manager;
+    /** @var AdminActions */
+    protected $actions;
 
     public function __construct(
         Context $context,
         OrderRepositoryInterface $orderRepository,
         TransactionRepository $repository,
         LegacyTransactions $legacy,
-        TransactionManager $manager
+        TransactionManager $manager,
+        AdminActions $actions
     ) {
         parent::__construct($context);
         $this->orderRepository = $orderRepository;
         $this->repository = $repository;
         $this->legacy = $legacy;
         $this->manager = $manager;
+        $this->actions = $actions;
     }
 
     protected function order(): ?Order
@@ -75,11 +84,45 @@ abstract class AbstractAction extends Action
         return $this->repository->findByOrderId((int) $order->getId()) ?? $this->legacy->forOrder($order);
     }
 
+    /** Back to the orders grid when the action came from it, otherwise to the order. */
     protected function back(?Order $order): Redirect
     {
         /** @var Redirect $redirect */
         $redirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
+        if (!$order || $this->getRequest()->getParam('back') === 'grid') {
+            return $redirect->setPath('sales/order/index');
+        }
 
-        return $order ? $redirect->setPath('sales/order/view', ['order_id' => (int) $order->getId()]) : $redirect->setPath('sales/order/index');
+        return $redirect->setPath('sales/order/view', ['order_id' => (int) $order->getId()]);
+    }
+
+    /**
+     * Run one of the CMI actions on the requested order and go back with its message.
+     *
+     * @param callable $operation function (Order, Transaction): string, may throw
+     */
+    protected function run(string $action, callable $operation): Redirect
+    {
+        $order = $this->order();
+        $transaction = $order ? $this->transaction($order) : null;
+        if (!$order || !$transaction) {
+            $this->messageManager->addErrorMessage(__('No CMI payment was found for this order.'));
+
+            return $this->back($order);
+        }
+        if (!$this->actions->isAllowed($action)) {
+            $this->messageManager->addErrorMessage(__('You are not allowed to do this action on CMI payments.'));
+
+            return $this->back($order);
+        }
+        try {
+            $this->messageManager->addSuccessMessage(__('Order #%1: %2', $order->getIncrementId(), $operation($order, $transaction)));
+        } catch (\Magento\Framework\Exception\LocalizedException $e) {
+            $this->messageManager->addErrorMessage(__('Order #%1: %2', $order->getIncrementId(), $e->getMessage()));
+        } catch (\Exception $e) {
+            $this->messageManager->addExceptionMessage($e, __('Order #%1: the action failed. See var/log/cmi_payment.log.', $order->getIncrementId()));
+        }
+
+        return $this->back($order);
     }
 }
