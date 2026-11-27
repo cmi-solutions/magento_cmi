@@ -2,187 +2,41 @@
 
 A Magento 2 payment module for [CMI](https://www.cmi.co.ma/) (Centre Monétique Interbancaire, Morocco). Customers pay by bank card on CMI's secure 3-D Secure page, and merchants can confirm, void, refund and check payments directly from the Magento order page.
 
-Updating from version 1.x (`cmi_cmiecom`)? Read [Update from version 1.x](#update-from-version-1x) and the [changelog](CHANGELOG.md) first: version 2.0.0 changes how some things work.
-
 ## Which version do I need?
 
-| Your Magento | Module |
-| --- | --- |
-| Magento Open Source or Adobe Commerce **2.4.6 to 2.4.9** (PHP 8.1 to 8.5) | **2.0.0** (this repository) |
-| Magento 2.3.x, 2.4.0 to 2.4.5 | 1.4.7, no longer updated |
-| Magento 1 | a separate module (coming) |
+There is one module package per group of Magento versions. Check your Magento version at the bottom right of any admin page ("Magento ver. 2.x.y"), or with `php bin/magento --version`, then download the matching package. Magento (Composer) refuses to install a package made for other versions.
 
-Tested on Magento 2.4.9 (PHP 8.5), 2.4.8-p5 (PHP 8.4) and 2.4.6-p15 (PHP 8.1).
+| Your Magento | PHP | Module | Download | Code and documentation |
+| --- | --- | --- | --- | --- |
+| **2.4** (2.4.0 to 2.4.9) | 7.3, 7.4, 8.1 to 8.5 | 2.0.0 | Release **[CMI 2.0.0 for Magento 2.4](https://github.com/cmi-solutions/magento_cmi/releases/tag/v2.0.0-magento2.4)**: file `cmi_magento_v2.0.0-magento2.4.zip` | branch [`version_2.4`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.4) |
+| **2.3** (2.3.0 to 2.3.7) | 7.1 to 7.4 | 2.0.0 | Release **[CMI 2.0.0 for Magento 2.3](https://github.com/cmi-solutions/magento_cmi/releases/tag/v2.0.0-magento2.3)**: file `cmi_magento_v2.0.0-magento2.3.zip` | branch [`version_2.3`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.3) |
+| **2.0 to 2.2** (2.0.0 to 2.2.x) | 5.6 to 7.2 | 2.0.0 | Release **[CMI 2.0.0 for Magento 2.0 to 2.2](https://github.com/cmi-solutions/magento_cmi/releases/tag/v2.0.0-magento2.0)**: file `cmi_magento_v2.0.0-magento2.0.zip` | branch [`version_2.0`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.0) |
+| Magento 1 | | not available yet | | |
 
-## Features
+All releases: **[Releases](https://github.com/cmi-solutions/magento_cmi/releases)**. Newer module versions for the same Magento versions are released under the same naming: `vX.Y.Z-magento2.4`, `vX.Y.Z-magento2.3`, `vX.Y.Z-magento2.0`.
 
-- **Secure hosted payment:** customers enter their card details on CMI's 3-D Secure page, never on your shop.
-- **Test and production platforms:** one setting switches between CMI's test platform and real payments; the settings page and every order show when the shop is in test mode.
-- **Automatic or manual capture:** capture the payment immediately, or pre-authorize it and confirm it later.
-- **Manage payments from Magento** (Complete Kit), with Magento's own buttons: confirm a pre-authorization with **Invoice > Capture Online**, void it with **Cancel** (or **Void**), refund fully or partly with an online **Credit Memo**, and read a payment's state at CMI with **Check CMI** (order page, and for several orders at once in the orders grid).
-- **Payments in MAD:** orders in other currencies are converted to MAD, show both amounts on CMI's page, and are refunded using the rate applied at payment.
-- **Order number known by CMI:** each order is sent as a prefix followed by its order number, shown on the order page and in a **CMI OrderId** column of the orders grid (with the payment's state).
-- **Safe with several websites:** if one CMI account is used by several websites, the module never acts on another website's payment.
-- **Stays in sync with the CMI back office:** a payment confirmed, voided or refunded in the CMI back office updates the order when you click **Check CMI**.
-- **Automatic status checks** (Complete Kit) of orders left awaiting payment, with Magento's cron.
-- **Old pre-authorization warning:** before confirming a pre-authorization older than 5 days, you're advised to inform the customer, to reduce the risk of chargebacks.
-- **"Pay again"** for customers whose payment was declined or not completed, on the result page and in their account's order details.
-- **English, French and Arabic.**
-- **Multi-website:** each website has its own CMI credentials.
+## Install or update
 
-## Installation
+1. Open the release for your Magento version (table above).
+2. Under **Assets**, download the `cmi_magento_...zip` file. Don't download **Source code (zip)** or **Source code (tar.gz)**: they contain the whole project, not an installable module.
+3. Unzip it **in your Magento root folder** (the folder that contains `app`, `bin` and `pub`): it holds `app/code/CMI/Payment`.
+4. From that folder, run `php bin/magento module:enable CMI_Payment`, then `php bin/magento setup:upgrade`, and in production mode `setup:di:compile` and `setup:static-content:deploy`, then `php bin/magento cache:flush`.
+5. Go to **Stores > Configuration > Sales > Payment Methods > CMI - bank card payment** and enter the details provided by CMI.
 
-### 1. Download the module
+Updating from version 1.x (module `cmi_cmiecom` in `app/code/cmi/cmiecom`)? **Delete `app/code/cmi/cmiecom` first**: the two versions must never be installed together. Your settings are kept, and orders paid with 1.x keep working. Read the changelog of your version first ([2.4](https://github.com/cmi-solutions/magento_cmi/blob/version_2.4/CHANGELOG.md), [2.3](https://github.com/cmi-solutions/magento_cmi/blob/version_2.3/CHANGELOG.md), [2.0 to 2.2](https://github.com/cmi-solutions/magento_cmi/blob/version_2.0/CHANGELOG.md)): version 2.0.0 changes how some things work. Then test a payment, a confirmation and a refund on CMI's test platform.
 
-1. Open the **[releases](https://github.com/cmi-solutions/magento_cmi/releases)** and pick the newest one.
-2. Under **Assets**, click **`cmi_magento_vX.Y.Z.zip`** (for example `cmi_magento_v2.0.0.zip`) to download it.
+The configuration, the order statuses and the payment management are described in the README of each version ([2.4](https://github.com/cmi-solutions/magento_cmi/blob/version_2.4/README.md), [2.3](https://github.com/cmi-solutions/magento_cmi/blob/version_2.3/README.md), [2.0 to 2.2](https://github.com/cmi-solutions/magento_cmi/blob/version_2.0/README.md)).
 
-> [!IMPORTANT]
-> Don't download **Source code (zip)** or **Source code (tar.gz)**: they contain the whole project, not the module.
+## Features (2.0.0)
 
-### 2. Install it in Magento
+- Secure hosted payment on CMI's 3-D Secure page; automatic capture, or pre-authorization confirmed later.
+- Test and production platforms, with test mode shown at checkout, on orders and in the admin.
+- Confirm (**Invoice > Capture Online**), void (**Cancel**), refund (online **Credit Memo**, full or partial) and check payments (**Check CMI**, on the order page and in the orders grid) with the Complete Kit, after checking with CMI that the payment belongs to the order.
+- CMI calls the shop after each payment (server callback); every result is checked: signature, amount and currency.
+- Payments in MAD; orders in other currencies converted to MAD, refunded with the rate applied at payment.
+- Sync with the CMI back office, automatic status checks of unpaid orders (Magento's cron), "Pay again" for customers.
+- English, French and Arabic; multi-website.
 
-The zip contains the folder `app/code/CMI/Payment`. Unzip it **in your Magento root folder** (the folder that contains `app`, `bin` and `pub`), then run, from that folder:
+## Older versions
 
-```
-php bin/magento module:enable CMI_Payment
-php bin/magento setup:upgrade
-php bin/magento setup:di:compile
-php bin/magento setup:static-content:deploy -f
-php bin/magento cache:flush
-```
-
-(`setup:di:compile` and `setup:static-content:deploy` are only needed in production mode.)
-
-With Composer, the package is `cmi/module-payment`, from this repository.
-
-## Configuration
-
-Go to **Stores > Configuration > Sales > Payment Methods > CMI - bank card payment**. A new installation starts on CMI's **test** platform: see [Test mode](#test-mode) before taking real orders. The box at the top of the settings lists what still prevents payments (missing credentials, MAD rate, HTTPS, cron).
-
-| Setting | |
-| --- | --- |
-| Enabled | Offers CMI at checkout. |
-| Payment title, Payment description | Shown at checkout (per store view). |
-
-### Connection to CMI
-
-| Setting | |
-| --- | --- |
-| CMI platform | **Test** (no real payment) or **Production** (real payments). |
-| Client ID | Provided by CMI, for example `600XXXXXX`. |
-| Store key (hash key) | The secret key set in your CMI merchant center. It must not contain the word "SKS". Once saved, it is never shown again. |
-| Payment page URL | Leave empty: the platform's address is used (`https://payment.cmi.co.ma/fim/est3Dgate` or `https://testpayment.cmi.co.ma/fim/est3Dgate`). Enter one only if CMI gives you another address. Only CMI's own addresses (`cmi.co.ma`) are accepted here and for the CMI API URL: card details and the API password go there. A developer can allow other hosts (a proxy, a test mock) with `php bin/magento config:set --lock-env payment/cmiecom/allow_custom_hosts 1`. |
-
-### Payment setup
-
-| Setting | |
-| --- | --- |
-| CMI kit | **Standard Kit:** the merchant manages payments in the CMI back office. **Complete Kit:** also confirm, void, refund and check payments from Magento, and orders left awaiting payment are checked automatically. It needs the API credentials provided by CMI. |
-| CMI API URL, API username, API password | Complete Kit only, provided by CMI. Leave the URL empty to use the platform's (`https://payment.cmi.co.ma/fim/api`). |
-| Payment confirmation | **Automatic:** the payment is captured as soon as the customer pays. **Manual:** the payment is only pre-authorized; confirm it later. |
-| Order status after capture | Status of an order once its payment is captured (default: Processing). To use your own, create it in **Stores > Order Status** and assign it to the Processing state. |
-| Automatic redirect | Sends customers back to the shop as soon as the payment is finished. |
-| Payment page language | The store's language, or always French, English or Arabic. |
-| Order ID prefix | Generated at installation. Orders appear in the CMI back office as this prefix followed by the order number, for example `MG7F3A-000000123`. If several websites use the same CMI account, give each a different prefix. |
-
-### Currencies
-
-CMI charges in MAD. With MAD as base currency, orders in other display currencies are charged their MAD amount. With another base currency, add MAD to the allowed currencies and set its rate in **Stores > Currency Rates**: CMI is not offered for an order whose amount can't be converted to MAD.
-
-## How orders and payments work
-
-| What happens | Order status |
-| --- | --- |
-| The customer clicks **Place Order**: the order is created and the customer is sent to CMI's page | **Awaiting CMI payment** (Pending Payment state). The order e-mail is sent once CMI approves the payment |
-| CMI approves the payment, automatic confirmation | Invoiced and paid, status **Processing** (or the one chosen) |
-| CMI approves the payment, manual confirmation | **CMI payment authorized (to confirm)**: confirm it with Invoice > Capture Online before shipping |
-| CMI declines the payment | **CMI payment declined**: the customer can pay again |
-| The customer clicks **Cancel** on CMI's page | Cancelled, if CMI shows no payment |
-
-| To... | Do this (Complete Kit) | Standard Kit |
-| --- | --- | --- |
-| Confirm a pre-authorization | **Invoice** with **Capture Online** (the whole order) | Confirm it in the CMI back office, then Invoice with **Capture Offline** |
-| Void a pre-authorization | **Cancel** (voids and cancels) or **Void** | Void it in the CMI back office, then **Cancel** |
-| Refund | Open the invoice, **Credit Memo** > **Refund** (full or partial) | Refund it in the CMI back office, then **Refund Offline** |
-| Read the state at CMI | **Check CMI** (order page, or mass action in the orders grid) | The CMI back office |
-
-The **CMI payment** tab of each order shows its CMI OrderId, the amount charged in MAD, the card, the state at CMI and the payment's history.
-
-## Test mode
-
-Test the module on CMI's test platform before taking real orders. No card is charged.
-
-1. Ask CMI for **test credentials** (test Client ID, store key and, for the Complete Kit, API credentials) and the **test cards** to use with them.
-2. Choose **CMI platform: Test** and enter the test credentials. The settings page then shows a "Test mode" warning, and each order's CMI payment tab shows a **Test mode** badge.
-3. Place orders and pay with the test cards: an approved payment, a declined payment, and a click on **Cancel** on CMI's page. With the Complete Kit, try Capture Online, Cancel, Credit Memo and Check CMI.
-
-   CMI's test platform must reach your shop too (see [Callback address](#callback-address)). On a shop it cannot reach, such as one on `localhost`, orders stay **Awaiting CMI payment** after the payment: with the Complete Kit, click **Check CMI** to update them.
-4. When everything works, choose **CMI platform: Production**, enter your production credentials, and save.
-
-> [!WARNING]
-> Orders paid in test mode were not really paid. Cancel them before opening the shop.
-
-## Callback address
-
-CMI calls your shop after each payment to report the result (server to server). The module sends its addresses to CMI with every payment, so there is nothing to type in the CMI merchant center:
-
-| Address | Used for |
-| --- | --- |
-| `https://<your-shop>/cmi/payment/callback` | CMI's callback (server to server) |
-| `https://<your-shop>/cmi/payment/return` | The customer's return from CMI's page (shows the result) |
-| `https://<your-shop>/cmi/payment/cancel` | The **Cancel** link on CMI's page |
-
-Your shop must use **HTTPS** and be **reachable from the internet** (not behind a login or an IP filter). If CMI cannot reach it, orders stay **Awaiting CMI payment** until **Check CMI** or the automatic checks (Complete Kit) update them.
-
-## Automatic checks
-
-With the Complete Kit, an order left **Awaiting CMI payment** is checked with CMI about 15 minutes, 1 h 15 and 7 h 15 after the customer was sent to CMI, by Magento's cron (job `cmi_payment_pending_checks`, every 5 minutes): make sure [Magento's cron](https://experienceleague.adobe.com/en/docs/commerce-operations/configuration-guide/cli/configure-cron-jobs) runs. A pre-authorized payment moves the order to **CMI payment authorized (to confirm)**, a captured one invoices it, and an order still not paid at the last check is cancelled. These checks only read CMI's records: they never confirm, void or refund.
-
-**Capture check.** In automatic confirmation, CMI captures a payment only when it receives the shop's answer to its callback. If that answer never reached CMI (for example the callback timed out), the order would be invoiced while the money is only reserved. So with the Complete Kit, every payment captured from a callback is checked with CMI about 5 minutes later (then 1 h and 6 h later if CMI can't be reached): a payment still only pre-authorized is captured through the CMI API, and one that can't be captured puts the order **On Hold** with a comment, so that it is not shipped unpaid. To answer CMI's callback quickly, turn on **Stores > Configuration > Sales > Sales Emails > General Settings > Asynchronous sending**.
-
-Magento itself also cancels orders left in Pending Payment for 8 hours (Stores > Configuration > Sales > Sales > Orders Cron Settings > Pending Payment Order Lifetime).
-
-## Update from version 1.x
-
-Version 1.x was installed in `app/code/cmi/cmiecom` as the module `cmi_cmiecom`. Version 2.0.0 is the module `CMI_Payment`, in `app/code/CMI/Payment`. To update:
-
-1. Put the shop in maintenance mode: `php bin/magento maintenance:enable`.
-2. Delete the folder `app/code/cmi/cmiecom` (both versions must never be installed together).
-3. Unzip version 2.0.0 in the Magento root folder and run the commands of [Installation](#2-install-it-in-magento).
-4. `php bin/magento maintenance:disable`.
-
-Your settings are moved to the new ones during `setup:upgrade` (the store key and API password are encrypted), and orders paid with 1.x keep working: **Check CMI**, refunds and the CMI payment tab work on them too. Payments started with 1.x just before the update are still recorded when CMI answers.
-
-## Troubleshooting
-
-- **CMI is not shown at checkout:** see the box at the top of the CMI settings. Usually the Client ID or store key is missing, or the cart's currency can't be converted to MAD.
-- **"To pay by card with CMI, please enter your name in Latin letters":** CMI only receives names in Latin letters; the customer must edit their billing address.
-- **CMI's page refuses the payment, or the payment history shows "invalid signature":** the store key is not the one set in your CMI merchant center, or the Client ID and store key are from different platforms (test and production).
-- **The order stays Awaiting CMI payment:** CMI could not reach your shop. Check the [callback address](#callback-address) requirements, then use **Check CMI**.
-- **Capture Online, Void or online refunds are refused:** they need the Complete Kit with its API credentials. With the Standard Kit, do them in the CMI back office and use Magento's offline options.
-- Technical messages are written to `var/log/cmi_payment.log`, and each payment's history is in the **CMI payment** tab of its order.
-
-## Uninstallation
-
-Disable the module (`php bin/magento module:disable CMI_Payment`, then `setup:upgrade`), and delete `app/code/CMI/Payment`. The CMI payment history and the order statuses stay in the database; orders always stay. With a Composer installation, `php bin/magento module:uninstall CMI_Payment --remove-data` also deletes the payment history and the CMI settings.
-
-## Support
-
-- **Your CMI merchant account** (credentials, test cards, store key): contact CMI through [www.cmi.co.ma](https://www.cmi.co.ma/).
-- **The module:** open an issue on [github.com/cmi-solutions/magento_cmi](https://github.com/cmi-solutions/magento_cmi/issues), with your Magento and PHP versions, the module version and the messages of `var/log/cmi_payment.log` (never send your store key or API password).
-
-## License
-
-Released under the [Academic Free License 3.0 (AFL-3.0)](LICENSE).
-
-## Development
-
-```
-php tests/run-tests.php
-php tools/i18n-check.php
-```
-
-run the unit tests of the signature, API, payment-state, ownership and currency rules, and check that every text is translated (French and Arabic, same placeholders).
-
-`tests/e2e` holds a test bench with Magento 2.4.9, 2.4.8 and 2.4.6 and a mock of CMI (payment page and XML API); see [tests/e2e/README.md](tests/e2e/README.md).
+Version 1.x (`cmi_cmiecom`) was distributed as zip kits and is no longer maintained. Version 2.0.0 replaces it on every Magento 2 version, and moves its settings when it is installed.
