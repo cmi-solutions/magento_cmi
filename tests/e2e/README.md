@@ -24,7 +24,7 @@ docker compose up -d --build     # first start builds the two images (several mi
 ./run.sh                         # deploy the working tree, configure, run every scenario on both shops
 ./run.sh m237                    # one shop
 docker compose exec -u www-data m237 php /cmi-tests/harness.php manual currency   # some scenarios
-CMI_PACKAGE=/path/to/cmi_magento_v2.0.0.zip ./run.sh   # test a release zip instead of the working tree
+CMI_PACKAGE=/path/to/cmi_magento_v2.0.0-magento2.3.zip ./run.sh   # test a release zip instead of the working tree
 CMI_LEGACY_ZIP=/path/to/magento2.3_4_ecom_cmi_v1.4.7.zip ./upgrade.sh m230   # upgrade test from 1.4.7
 docker compose down -v           # remove everything
 ```

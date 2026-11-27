@@ -12,7 +12,7 @@ There is one package per group of Magento versions. Download the one matching yo
 | --- | --- | --- | --- | --- |
 | 2.4.0 to 2.4.9 | 7.3, 7.4, 8.1 to 8.5 | [`version_2.4`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.4) | `v2.0.0-magento2.4` | `cmi_magento_v2.0.0-magento2.4.zip` |
 | 2.3.0 to 2.3.7 | 7.1 to 7.4 | [`version_2.3`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.3) | `v2.0.0-magento2.3` | `cmi_magento_v2.0.0-magento2.3.zip` |
-| 2.0.0 to 2.2.x | 5.6 to 7.1 | [`version_2.0`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.0) | `v2.0.0-magento2.0` | `cmi_magento_v2.0.0-magento2.0.zip` |
+| 2.0.0 to 2.2.x | 5.6 to 7.2 | [`version_2.0`](https://github.com/cmi-solutions/magento_cmi/tree/version_2.0) | `v2.0.0-magento2.0` | `cmi_magento_v2.0.0-magento2.0.zip` |
 | Magento 1 | | a separate module (coming) | | |
 
 This branch is the **Magento 2.3.0 to 2.3.7** package (including the 2.3.7 security patches), tested on Magento 2.3.7-p4 (PHP 7.4) and 2.3.0 (PHP 7.2). Magento's Content Security Policy module arrived in 2.3.5; on 2.3.0 to 2.3.4 the module works without it.
@@ -37,8 +37,8 @@ This branch is the **Magento 2.3.0 to 2.3.7** package (including the 2.3.7 secur
 
 ### 1. Download the module
 
-1. Open the **[releases](https://github.com/cmi-solutions/magento_cmi/releases)** and pick the newest one.
-2. Under **Assets**, click **`cmi_magento_vX.Y.Z.zip`** (for example `cmi_magento_v2.0.0.zip`) to download it.
+1. Open the **[releases](https://github.com/cmi-solutions/magento_cmi/releases)** and pick the newest one for your Magento version: for Magento 2.3.0 to 2.3.7, its name ends with **`-magento2.3`**.
+2. Under **Assets**, click **`cmi_magento_vX.Y.Z-magento2.3.zip`** (for example `cmi_magento_v2.0.0-magento2.3.zip`) to download it.
 
 > [!IMPORTANT]
 > Don't download **Source code (zip)** or **Source code (tar.gz)**: they contain the whole project, not the module.
