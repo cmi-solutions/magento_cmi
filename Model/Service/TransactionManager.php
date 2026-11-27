@@ -366,7 +366,7 @@ class TransactionManager
                 $transaction->setData('preauth_at', $authTime);
                 $this->repository->save($transaction);
             }
-            $message = $this->t('Check CMI: the payment is pre-authorized on CMI (AuthCode: %1, TransId: %2). Confirm it (Invoice > Capture Online) to capture the funds; do not ship before.', $authCode, $transId);
+            $message = $this->t('Check CMI: the payment is pre-authorized on CMI (AuthCode: %1, TransId: %2). Confirm it (Confirm in the CMI actions) to capture the funds; do not ship before.', $authCode, $transId);
             if ($order && $this->orders->isAwaiting($order)) {
                 $this->orders->markPreauthorized($order, $transaction, $status, $message);
             }

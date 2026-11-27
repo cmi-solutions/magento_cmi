@@ -11,6 +11,8 @@ shops=("$@")
 for name in "${shops[@]}"; do
   echo "=== $name"
   ./deploy.sh "$name" || { status=1; continue; }
+  # The module's XML against this Magento's schemas (an invalid acl.xml blocks every admin sign-in).
+  docker compose exec -T -u www-data "$name" php /cmi-tests/xml-check.php /var/www/html/app/code/CMI/Payment || status=1
   docker compose exec -T -u www-data "$name" php /cmi-tests/configure.php || { status=1; continue; }
   docker compose exec -T -u www-data "$name" php /cmi-tests/harness.php || status=1
 done
