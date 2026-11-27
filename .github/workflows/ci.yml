@@ -1,5 +1,5 @@
-# Syntax check on every PHP version the module supports (Magento 2.4.0 to 2.4.9), unit tests,
-# translations and Magento's coding standard.
+# Syntax check on every PHP version the module supports (Magento 2.4.0 to 2.4.9: PHP 7.3, 7.4, 8.1 to 8.5), unit
+# tests, translations and Magento's coding standard.
 name: CI
 
 on:
