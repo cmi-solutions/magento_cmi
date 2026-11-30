@@ -25,12 +25,12 @@ use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Message\ManagerInterface;
 
 /**
- * The customer comes back from CMI (okUrl / failUrl, a signed POST from CMI's site). This only
- * shows the result: CMI's server callback (or Check CMI, or the automatic checks) is what
- * updates the payment and the order.
+ * The customer comes back from CMI (okUrl / failUrl, a signed POST from CMI's site). The signed
+ * result is recorded when CMI's server callback has not done it (see CallbackHandler), then the
+ * result page is shown.
  *
- * The POST carries no session cookie (it comes from CMI's site), so it is only verified and
- * redirected; the result page is shown on the following GET.
+ * The POST carries no session cookie (it comes from CMI's site), so the result page is shown on
+ * the following GET.
  */
 class ReturnAction implements HttpPostActionInterface, HttpGetActionInterface, CsrfAwareActionInterface
 {

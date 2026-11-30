@@ -70,7 +70,7 @@ foreach (['Awaiting CMI payment', 'CMI payment declined', 'CMI payment authorize
 }
 unset($texts['%1'], $texts['']);
 // Magento's own texts, translated by Magento's language packs: the module must not override them.
-foreach (['Place Order', 'Processing', 'Paid', 'Delivered', 'Back', 'Order', 'Refund', 'Confirm', 'Void'] as $core) {
+foreach (['Place Order', 'Processing', 'Paid', 'Delivered', 'Back', 'Order', 'Refund', 'Confirm', 'Void', 'Cancel'] as $core) {
     unset($texts[$core]);
 }
 ksort($texts);

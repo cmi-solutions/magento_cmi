@@ -17,7 +17,6 @@ use CMI\Payment\Model\Service\OrderUpdater;
 use CMI\Payment\Model\Service\PaymentRequest;
 use CMI\Payment\Model\Transaction;
 use CMI\Payment\Model\TransactionRepository;
-use Magento\Directory\Model\CurrencyFactory;
 use Magento\Framework\Escaper;
 use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Magento\Sales\Model\Order;
@@ -38,23 +37,19 @@ class PaymentStarter
     private $escaper;
     /** @var AssetRepository */
     private $assets;
-    /** @var CurrencyFactory */
-    private $currencies;
 
     public function __construct(
         PaymentRequest $paymentRequest,
         TransactionRepository $repository,
         OrderUpdater $orders,
         Escaper $escaper,
-        AssetRepository $assets,
-        CurrencyFactory $currencies
+        AssetRepository $assets
     ) {
         $this->paymentRequest = $paymentRequest;
         $this->repository = $repository;
         $this->orders = $orders;
         $this->escaper = $escaper;
         $this->assets = $assets;
-        $this->currencies = $currencies;
     }
 
     /** Whether the order may (still) be paid with CMI. */
@@ -83,65 +78,42 @@ class PaymentStarter
             }
         }
 
-        return $this->render($this->paymentRequest->gatewayUrl($order), $this->paymentRequest->formFields($transaction, $order), $order);
+        return $this->render($this->paymentRequest->gatewayUrl($order), $this->paymentRequest->formFields($transaction, $order));
     }
 
     /**
-     * The page shown while the customer is sent to CMI: the order, the amount charged by CMI and a
-     * button for browsers without JavaScript (js/redirect.js posts the form at once).
+     * The page shown while the customer is sent to CMI: a loader and a short message
+     * (js/redirect.js posts the form at once; without JavaScript, a button does it).
      *
      * @param array<string, string> $fields
      */
-    private function render(string $action, array $fields, Order $order): string
+    private function render(string $action, array $fields): string
     {
         $inputs = '';
         foreach ($fields as $name => $value) {
             $inputs .= '<input type="hidden" name="' . $this->attribute((string) $name) . '" value="' . $this->attribute((string) $value) . '">' . "\n";
         }
         $language = in_array($fields['lang'] ?? '', ['fr', 'en', 'ar'], true) ? $fields['lang'] : 'fr';
-        $title = $this->html((string) __('Redirecting to secure payment'));
-        $charged = $this->currencies->create()->load('MAD')->formatTxt((float) ($fields['amount'] ?? 0));
-        $rows = $this->row((string) __('Shop'), (string) $order->getStore()->getFrontendName())
-            . $this->row((string) __('Order'), (string) $order->getIncrementId());
-        if ((string) $order->getOrderCurrencyCode() !== 'MAD') {
-            $rows .= $this->row((string) __('Order total'), (string) $order->getOrderCurrency()->formatTxt((float) $order->getGrandTotal()));
-        }
-        $rows .= $this->row((string) __('Amount to pay'), $charged, 'total');
+        $title = $this->html((string) __('Redirecting to the payment page...'));
 
         return '<!DOCTYPE html><html lang="' . $language . '"' . ($language === 'ar' ? ' dir="rtl"' : '') . '><head><meta charset="utf-8">'
             . '<meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . $title . '</title><style>'
-            . '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;'
-            . 'background:#f2f4f7;color:#1f2937;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}'
-            . '.card{width:100%;max-width:440px;background:#fff;border-radius:14px;box-shadow:0 12px 32px rgba(16,24,40,.10);padding:32px 28px;text-align:center}'
-            . '.logo{height:52px}h1{font-size:20px;margin:18px 0 6px}.lead{margin:0;color:#667085;font-size:14px}'
-            . '.summary{margin:22px 0 4px;border:1px solid #e4e7ec;border-radius:10px;text-align:start}'
-            . '.row{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;font-size:14px}.row+.row{border-top:1px solid #f2f4f7}'
-            . '.row span{color:#667085}.total strong{font-size:17px;color:#101828}'
-            . '.spinner{width:34px;height:34px;margin:22px auto 6px;border:3px solid #e4e7ec;border-top-color:#00519e;border-radius:50%;animation:spin .9s linear infinite}'
+            . 'body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;'
+            . 'background:#fff;color:#344054;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;text-align:center}'
+            . '.spinner{width:44px;height:44px;margin:0 auto 20px;border:4px solid #e4e7ec;border-top-color:#00519e;border-radius:50%;animation:spin .9s linear infinite}'
             . '@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.spinner{animation:none}}'
-            . '.wait{font-size:14px;color:#344054;margin:0}'
-            . 'button{margin-top:20px;width:100%;padding:12px 16px;border:0;border-radius:8px;background:#00519e;color:#fff;font-size:15px;font-weight:600;cursor:pointer}'
-            . 'button:hover{background:#003f7d}.secure{margin-top:18px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#667085}'
-            . '.cards{margin-top:10px;height:22px}</style></head><body><main class="card">'
-            . '<img class="logo" src="' . $this->asset('images/cmi.png') . '" alt="CMI">'
-            . '<h1>' . $title . '</h1>'
-            . '<p class="lead">' . $this->html((string) __('You are being redirected to the secure payment page of CMI. Please do not close this window.')) . '</p>'
-            . '<div class="summary">' . $rows . '</div>'
+            . 'p{margin:0}.wait{margin-top:6px;font-size:14px;color:#667085}'
+            . 'button{margin-top:24px;padding:12px 24px;border:0;border-radius:8px;background:#00519e;color:#fff;font-size:15px;font-weight:600;cursor:pointer;'
+            . 'visibility:hidden;animation:reveal 0s 6s forwards}@keyframes reveal{to{visibility:visible}}</style>'
+            // Without JavaScript the button is shown at once; with it, only if the page is still there after a few seconds.
+            . '<noscript><style>button{visibility:visible;animation:none}</style></noscript></head><body><main>'
             . '<div class="spinner" role="status" aria-label="' . $title . '"></div>'
-            . '<p class="wait">' . $this->html((string) __('Please wait...')) . '</p>'
+            . '<p>' . $title . '</p>'
+            . '<p class="wait">' . $this->html((string) __('Please wait, do not close this window.')) . '</p>'
             . '<form id="cmi-payment-form" method="post" action="' . $this->attribute($action) . '">' . $inputs
             . '<button type="submit">' . $this->html((string) __('Continue to the payment page')) . '</button></form>'
-            . '<div class="secure"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
-            . '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
-            . $this->html((string) __('Payment secured by CMI (3-D Secure)')) . '</div>'
-            . '<img class="cards" src="' . $this->asset('images/cards.png') . '" alt="">'
             . '</main><script src="' . $this->asset('js/redirect.js') . '"></script></body></html>';
-    }
-
-    private function row(string $label, string $value, string $class = ''): string
-    {
-        return '<div class="row' . ($class !== '' ? ' ' . $class : '') . '"><span>' . $this->html($label) . '</span><strong>' . $this->html($value) . '</strong></div>';
     }
 
     private function asset(string $file): string

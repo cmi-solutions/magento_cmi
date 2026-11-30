@@ -21,12 +21,12 @@ $base = rtrim((string) get(\Magento\Framework\App\Config\ScopeConfigInterface::c
 $host = parse_url($base, PHP_URL_HOST) . ':' . parse_url($base, PHP_URL_PORT);
 $jar = '';
 
-function admin(string $method, string $path, array $fields = []): array
+function admin(string $method, string $path, array $fields = [], array $headers = []): array
 {
     global $jar, $host;
     $h = curl_init('http://127.0.0.1' . $path);
     curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar,
-        CURLOPT_HTTPHEADER => ['Host: ' . $host], CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 120]);
+        CURLOPT_HTTPHEADER => array_merge(['Host: ' . $host], $headers), CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 120]);
     if ($method === 'POST') {
         curl_setopt($h, CURLOPT_POSTFIELDS, http_build_query($fields));
     }
@@ -103,6 +103,31 @@ try {
     admin('POST', "/admin/sales/order/voidPayment/order_id/$id/", ['form_key' => $key]);
     $t = transaction(order($id));
     check('role allowed to cancel: Void voids on CMI', (paymentOp($t->getOid())['stat'] ?? '') === 'V', $t->getPaymentState());
+
+    // Every CMI action allowed: the grid's buttons, the Refund window and its form.
+    $paid = placeOrder();
+    pay($paid, 'approve');
+    $paidId = (int) $paid->getId();
+    [$user, $role, $key] = loginAs(array_merge($view, ['Magento_Sales::invoice', 'Magento_Sales::creditmemo', 'Magento_Sales::cancel', 'CMI_Payment::actions']));
+    $created[] = [$user, $role];
+    $gridPage = admin('GET', '/admin/sales/order/');
+    check('orders grid: CMI actions column drawn as buttons', strpos(str_replace('\\/', '/', $gridPage['body']), 'CMI_Payment/js/grid/columns/cmi-actions') !== false, (string) $gridPage['status']);
+    $render = admin('GET', '/admin/mui/index/render/?namespace=sales_order_grid&isAjax=true&filters%5Bincrement_id%5D=' . rawurlencode((string) $paid->getIncrementId()), [], ['Accept: application/json', 'X-Requested-With: XMLHttpRequest']);
+    $rows = json_decode($render['body'], true);
+    $row = [];
+    foreach ($rows['items'] ?? [] as $item) {
+        if ((int) $item['entity_id'] === $paidId) {
+            $row = $item;
+        }
+    }
+    check('orders grid: Check CMI and Refund (window) for a captured payment', array_keys($row['cmi_actions'] ?? []) === ['check', 'refund'] && !empty($row['cmi_actions']['refund']['refund']), json_encode($row['cmi_actions'] ?? null));
+    check('orders grid: no CMI OrderId column (the order number is the OrderId)', strpos($gridPage['body'], '"cmi_oid":{') === false);
+    $window = admin('GET', "/admin/cmi/transaction/refund/order_id/$paidId/back/grid/?isAjax=true&form_key=$key");
+    check('Refund window: the form alone, 170 MAD refundable', strpos($window['body'], 'id="cmi-refund-form"') !== false && stripos($window['body'], '<html') === false && strpos($window['body'], 'value="170.00"') !== false, substr(strip_tags($window['body']), 0, 200));
+    $done = admin('POST', "/admin/cmi/transaction/refund/order_id/$paidId/back/grid/", ['form_key' => $key, 'amount' => '20', 'reason' => 'Bench']);
+    $paid = order($paidId);
+    check('Refund from the window: 20 refunded, back to the grid, Partially refunded', abs((float) $paid->getBaseTotalRefunded() - 20.0) < 0.001
+        && strpos($done['location'], 'sales/order') !== false && $paid->getStatus() === \CMI\Payment\Model\Config\Settings::STATUS_PARTIALLY_REFUNDED, $done['location'] . ' ' . $paid->getStatus());
 } finally {
     $writer->save('admin/security/use_form_key', '1');
     get(\Magento\Framework\App\Cache\TypeListInterface::class)->cleanType('config');

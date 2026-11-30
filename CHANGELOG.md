@@ -14,14 +14,15 @@ A major update, rewritten from version 1.4.7 (`cmi_cmiecom`) with the features o
 
 ### New
 
-- **CMI actions in the orders grid (Complete Kit):** a **CMI actions** column offers, for each order, **Check CMI** (always), **Confirm** and **Void** for a pre-authorized payment, and **Refund** (full or partial, with the amount to enter) for a captured one; the same buttons are in the order's **CMI payment** tab, and **Check CMI** is also a mass action. They use Magento's own invoice, cancellation and credit memo, so **Invoice > Capture Online**, **Cancel** and an online **Credit Memo** do the same.
+- **CMI actions in the orders grid (Complete Kit):** a **CMI actions** column shows, for each order, the buttons **Check CMI** (always), **Confirm** and **Void** for a pre-authorized payment, and **Refund** (a window to enter the amount, full or partial) for a captured one; the same buttons are in the order's **CMI payment** tab, and **Check CMI** is also a mass action. They use Magento's own invoice, cancellation and credit memo, so **Invoice > Capture Online**, **Cancel** and an online **Credit Memo** do the same.
 - **Order status after capture of your choice:** Processing, Paid, Delivered, Waiting CMI validation, or **Custom**, your own status created and named from the settings.
-- **Redirect page:** while the customer is sent to CMI, a page shows the shop, the order number, the order total and the amount charged in MAD.
+- **Redirect page:** a loader while the customer is sent to CMI's payment page.
+- **Refund statuses:** after a partial refund the order is **Partially refunded** (a new status); once fully refunded it is **Closed**, also when the refunds were made as amounts. The **CMI payment** column says **Partially refunded** too.
 - **Safety checks before every action:** before confirming, voiding or refunding, the module checks with CMI that the payment belongs to the order, so it never acts on another website's payment.
 - **Stays in sync with the CMI back office:** a payment confirmed, voided or refunded in the CMI back office updates the order when you click **Check CMI**. A refund from Magento is refused until the order is up to date, so it can't use a wrong balance.
 - **Automatic status checks** (Complete Kit) of orders left awaiting payment, about 15 minutes, 1 h 15 and 7 h 15 after the customer was sent to CMI: a pre-authorized payment moves the order to **CMI payment authorized (to confirm)**, a captured one invoices it, and an order still not paid at the last check is cancelled.
 - **Refunds of orders in other currencies** are calculated in MAD from the amounts recorded at payment.
-- **Order number known by CMI:** the CMI OrderId is the Magento order number, shown on the order page and in the **CMI OrderId** column of the orders grid, with a **CMI payment** state column. An optional **Order ID prefix** keeps several shops sharing one CMI account apart.
+- **One order number everywhere:** the CMI OrderId is the Magento order number, and the orders grid shows the payment's state in a **CMI payment** column. The optional **Order ID prefix** (for shops sharing one CMI account) starts the numbers of new orders, for example `SHOP1-000000123`, so the order has that number in Magento and at CMI.
 - **CMI payment tab** on the order page: OrderId, amount charged in MAD, card, state at CMI and the payment's history (callbacks, actions, checks).
 - **Old pre-authorization warning:** before confirming a pre-authorization older than 5 days, you're advised to inform the customer, to reduce the risk of chargebacks.
 - **"Pay again"** for the customer when a card payment is declined or not completed, on the result page and in the order details of their account.
@@ -36,7 +37,7 @@ A major update, rewritten from version 1.4.7 (`cmi_cmiecom`) with the features o
 
 | Change | What you may need to do |
 | --- | --- |
-| The **Callback** setting (*Server-to-server* / *Redirection automatique* / *Hybride*) is removed: CMI always calls the shop after each payment (server to server), and the page the customer comes back to only shows the result | Make sure CMI can reach your shop over HTTPS (see **Callback address** in the README). If you used *Redirection automatique* because CMI could not reach your shop, use the Complete Kit: **Check CMI** and the automatic checks update the orders |
+| The **Callback** setting (*Server-to-server* / *Redirection automatique* / *Hybride*) is removed: CMI calls the shop after each payment (server to server), and the customer's return from CMI's page (signed by CMI) records the result when that call did not reach the shop. CMI captures only when its call is answered: a payment approved without it is captured through the CMI API in automatic confirmation (Complete Kit), otherwise it is recorded as pre-authorized | Make sure CMI can reach your shop over HTTPS (see **Callback address** in the README) |
 | In **Manual** confirmation, an approved payment moves the order to **CMI payment authorized (to confirm)** and is not invoiced (1.x invoiced it although it was only pre-authorized) | Confirm the payment with **Confirm** in the CMI actions (Complete Kit) or in the CMI back office before shipping |
 | The order e-mail is sent once CMI approves the payment, with the invoice e-mail for a captured payment | Nothing |
 | The **Complete Kit** is a new setting. The API is used only with the Complete Kit and its credentials. Updated shops that had the API credentials start with the Complete Kit | Nothing, or choose the Standard Kit if you don't want the module to call the CMI API |
@@ -44,6 +45,7 @@ A major update, rewritten from version 1.4.7 (`cmi_cmiecom`) with the features o
 | The **CMI platform** setting replaces typing the payment page address; **Payment page URL** and **CMI API URL** are only needed for an address CMI gives you | Nothing: updated shops keep their addresses, and their platform follows them |
 | Payments are made in MAD only: orders in other currencies are converted with Magento's rates to MAD | With another base currency than MAD, set the MAD rate in Stores > Currency Rates |
 | **Keep the cart on cancelled orders** is removed: the order is created before the payment, and the customer can **Pay again** | Nothing |
+| With an **Order ID prefix**, new orders are numbered with it (for example `SHOP1-000000123`), for every payment method | Leave the prefix empty to keep Magento's numbers |
 | **Status of a new order** is replaced by **Order status after capture**: Processing, Paid, Delivered, Waiting CMI validation, or your own (Custom), all statuses of the Processing state | Choose it again if you used another one than Processing |
 | A store key containing the word "SKS" can't be saved | Ask CMI for a new key if yours contains it |
 | A customer whose billing name has no Latin letter (for example typed in Arabic) is asked to enter it in Latin letters | Nothing |

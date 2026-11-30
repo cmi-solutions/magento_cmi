@@ -37,6 +37,8 @@ class Settings
     public const STATUS_AWAITING = 'cmi_pending';
     public const STATUS_DECLINED = 'cmi_declined';
     public const STATUS_PREAUTHORIZED = 'cmi_preauthorized';
+    /** A CMI order of which a part was refunded (Processing or Complete state); fully refunded orders are closed. */
+    public const STATUS_PARTIALLY_REFUNDED = 'cmi_partially_refunded';
     /** Statuses offered for captured payments (all of the "processing" state), created when chosen. */
     public const STATUS_PAID = 'cmi_paid';
     public const STATUS_DELIVERED = 'cmi_delivered';

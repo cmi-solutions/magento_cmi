@@ -293,7 +293,9 @@ $scenarios['automatic'] = static function (): void {
     // The bench has e-mails off (Magento then records send_email = 0): what matters is when Magento is asked to send it.
     check('order e-mail held back until CMI answers', !$order->getEmailSent() && $order->getSendEmail() === null);
     check('payment record created at checkout', $t !== null && $t->getPaymentState() === PaymentState::INITIATED);
-    check('OrderId is the prefix + the order number', $t && $t->getOid() === get(Settings::class)->oidPrefix(1) . $order->getIncrementId(), $t ? $t->getOid() : '');
+    $prefix = get(Settings::class)->oidPrefix(1);
+    check('order number starts with the Order ID prefix', $prefix !== '' && strpos((string) $order->getIncrementId(), $prefix) === 0, $prefix . ' / ' . $order->getIncrementId());
+    check('CMI OrderId = the order number', $t && $t->getOid() === $order->getIncrementId(), $t ? $t->getOid() : '');
     check('170 MAD charged', $t && abs($t->number('amount_charged') - 170.0) < 0.001, $t ? (string) $t->number('amount_charged') : '');
     check('automatic checks planned (Complete Kit)', $t && $t->integer('next_check_at') > time());
 
@@ -339,6 +341,9 @@ $scenarios['automatic'] = static function (): void {
     });
     $t = transaction(order((int) $order->getId()));
     check('partial refund (50 MAD) made on CMI', $error === '' && abs($t->number('refunded') - 50.0) < 0.001 && $t->getPaymentState() === PaymentState::CONFIRMED, $error);
+    check('after a partial refund: status Partially refunded', order((int) $order->getId())->getStatus() === Settings::STATUS_PARTIALLY_REFUNDED, order((int) $order->getId())->getStatus());
+    $gridState = get(\Magento\Framework\App\ResourceConnection::class)->getConnection()->fetchOne('SELECT cmi_state FROM sales_order_grid WHERE entity_id = ?', [(int) $order->getId()]);
+    check('orders grid: CMI payment Partially refunded', $gridState === 'partially_refunded', (string) $gridState);
     $error = attempt(static function () use ($order): void {
         refundOnline($order, 0.0, 50.0);
     });
@@ -412,16 +417,54 @@ $scenarios['decline'] = static function (): void {
     check('late decline ignored', $late['body'] === 'APPROVED' && $order->getState() === Order::STATE_PROCESSING && transaction($order)->getPaymentState() === PaymentState::CONFIRMED, $late['body']);
 };
 
+// CMI's server callback never reaches the shop (e.g. a shop on localhost): the customer's signed
+// return records the result.
 $scenarios['browser-first'] = static function (): void {
     setting('confirmation_mode', 'automatic');
     $order = placeOrder();
     $paid = pay($order, 'approve', true);
+    $t = transaction(order((int) $order->getId()));
+    check('lost callback: CMI only pre-authorized', (paymentOp($t->getOid())['stat'] ?? '') === 'A');
     $back = returnToShop($paid['fields']);
-    check('return before the callback: being confirmed', strpos($back['page']['body'], 'data-state="initiated"') !== false && strpos($back['page']['body'], 'cmi-pay-again') === false, (string) $back['page']['status']);
-    check('the browser return did not change the order', order((int) $order->getId())->getState() === Order::STATE_PENDING_PAYMENT);
-    $late = callback($paid['fields']);
     $order = order((int) $order->getId());
-    check('the late callback captures', $late['body'] === 'ACTION=POSTAUTH' && $order->getState() === Order::STATE_PROCESSING, $late['body']);
+    $t = transaction($order);
+    check('automatic: the return captures through the API, order paid', $order->getState() === Order::STATE_PROCESSING && abs((float) $order->getTotalPaid() - 170.0) < 0.001
+        && $t->getPaymentState() === PaymentState::CONFIRMED && (paymentOp($t->getOid())['stat'] ?? '') === 'C' && $order->getInvoiceCollection()->count() === 1, $order->getState() . ' ' . $t->getPaymentState());
+    check('result page: payment successful', strpos($back['page']['body'], 'data-state="confirmed"') !== false, (string) $back['page']['status']);
+    $late = callback($paid['fields']);
+    check('CMI\'s callback afterwards: APPROVED, still one invoice', $late['body'] === 'APPROVED' && order((int) $order->getId())->getInvoiceCollection()->count() === 1, $late['body']);
+    check('second return: nothing changes', returnToShop($paid['fields'])['post']['status'] === 302 && order((int) $order->getId())->getInvoiceCollection()->count() === 1);
+
+    setting('confirmation_mode', 'manual');
+    try {
+        $preauth = placeOrder();
+        returnToShop(pay($preauth, 'approve', true)['fields']);
+        $preauth = order((int) $preauth->getId());
+        check('manual: the return records the pre-authorization', $preauth->getStatus() === Settings::STATUS_PREAUTHORIZED && transaction($preauth)->getPaymentState() === PaymentState::PRE_CONFIRMATION_REQUIRED
+            && (float) $preauth->getTotalPaid() === 0.0, $preauth->getStatus());
+    } finally {
+        setting('confirmation_mode', 'automatic');
+    }
+
+    $declined = placeOrder();
+    $back = returnToShop(pay($declined, 'decline', true)['fields']);
+    $declined = order((int) $declined->getId());
+    check('declined: the return records it (CMI payment declined)', $declined->getStatus() === Settings::STATUS_DECLINED && transaction($declined)->getPaymentState() === PaymentState::FAILED, $declined->getStatus());
+    check('declined: result page offers Pay again', strpos($back['page']['body'], 'id="cmi-pay-again"') !== false);
+    $history = count($declined->getStatusHistories());
+    returnToShop(pay(order((int) $declined->getId()), 'decline', true)['fields']);
+    check('declined again: nothing more recorded while still declined', count(order((int) $declined->getId())->getStatusHistories()) === $history);
+
+    setting('kit', 'standard');
+    try {
+        $standard = placeOrder();
+        returnToShop(pay($standard, 'approve', true)['fields']);
+        $standard = order((int) $standard->getId());
+        check('Standard Kit: the return records a pre-authorization to capture in the back office', $standard->getStatus() === Settings::STATUS_PREAUTHORIZED
+            && transaction($standard)->getPaymentState() === PaymentState::PRE_CONFIRMATION_REQUIRED, $standard->getStatus());
+    } finally {
+        setting('kit', 'complete');
+    }
 };
 
 $scenarios['cancel'] = static function (): void {
@@ -760,6 +803,7 @@ $scenarios['admin-actions'] = static function (): void {
     check('Refund 50: credit memo of 50, refunded on CMI', $error === '' && abs((float) $order->getBaseTotalRefunded() - 50.0) < 0.001
         && abs($t->balance()['refunded'] - 50.0) < 0.001 && $t->getPaymentState() === PaymentState::CONFIRMED, $error);
     check('120 can still be refunded', abs($actions->refundable($order) - 120.0) < 0.001, (string) $actions->refundable($order));
+    check('status Partially refunded', $order->getStatus() === Settings::STATUS_PARTIALLY_REFUNDED && $order->getState() === Order::STATE_PROCESSING, $order->getState() . '/' . $order->getStatus());
     check('Refund over the remaining amount refused', attempt(static function () use ($actions, $id): void {
         $actions->refund(order($id), transaction(order($id)), 500.0);
     }) !== '');
@@ -770,6 +814,7 @@ $scenarios['admin-actions'] = static function (): void {
     $t = transaction($order);
     check('Refund of the rest: fully refunded on CMI', $error === '' && $t->getPaymentState() === PaymentState::REFUNDED
         && abs((float) $order->getBaseTotalRefunded() - 170.0) < 0.001, $error . ' ' . $t->getPaymentState());
+    check('fully refunded by amounts: order closed', $order->getState() === Order::STATE_CLOSED && $order->getStatus() === 'closed', $order->getState() . '/' . $order->getStatus());
 
     $other = placeOrder();
     pay($other, 'approve');

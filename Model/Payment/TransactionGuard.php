@@ -43,11 +43,17 @@ class TransactionGuard
         return substr((string) preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix), 0, self::PREFIX_MAX_LENGTH);
     }
 
-    /** Prefix + base, shortening the base (never the prefix) to CMI's 64-character limit. */
+    /**
+     * Prefix + base, shortening the base (never the prefix) to CMI's 64-character limit. An order
+     * number that already starts with the prefix (orders numbered with it) is used as it is.
+     */
     public static function applyOidPrefix(string $prefix, string $base): string
     {
         $prefix = self::sanitizeOidPrefix($prefix);
         $base = (string) preg_replace('/[^a-zA-Z0-9_-]/', '', $base);
+        if ($prefix !== '' && strpos($base, $prefix) === 0) {
+            $prefix = '';
+        }
 
         return $prefix . substr($base, 0, 64 - strlen($prefix));
     }
