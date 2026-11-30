@@ -122,7 +122,7 @@ class CmiPayment extends Template implements TabInterface
         return [
             'oid' => $transaction->getOid(),
             'state' => $state,
-            'state_label' => $this->states->label($state),
+            'state_label' => $this->states->label(PaymentStateOptions::displayState($transaction)),
             'test' => $transaction->text('environment') === Settings::ENV_TEST,
             'legacy' => $transaction->isLegacy(),
             'charged' => $transaction->hasKnownAmount() ? CmiProtocol::formatAmount($balance['total']) . ' ' . $transaction->text('currency_iso') : (string) __('not recorded (order paid with version 1.x)'),

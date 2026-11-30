@@ -253,6 +253,18 @@ same('prefix applied', 'PS7F3A-XKBKNABJK', TransactionGuard::applyOidPrefix('PS7
 same('no prefix: empty string', '', TransactionGuard::sanitizeOidPrefix(''));
 same('no prefix: the OrderId is the order number', '000000123', TransactionGuard::applyOidPrefix('', '000000123'));
 same('prefixed OrderId within 64', 64, strlen(TransactionGuard::applyOidPrefix('PS7F3A-', str_repeat('9', 80))));
+same('order number already prefixed: used as it is', 'SHOP1-000000012', TransactionGuard::applyOidPrefix('SHOP1-', 'SHOP1-000000012'));
+same('no prefix: the order number', '000000012', TransactionGuard::applyOidPrefix('', '000000012'));
+if (!interface_exists(\Magento\Framework\DB\Sequence\SequenceInterface::class)) {
+    // Magento's interface, as declared by the framework (these tests run without Magento).
+    eval('namespace Magento\Framework\DB\Sequence; interface SequenceInterface { public function getCurrentValue(); public function getNextValue(); }');
+}
+// A sequence at 000000012 (PHP 5.6 has no anonymous classes).
+eval('class CmiTestSequence implements \Magento\Framework\DB\Sequence\SequenceInterface { public function getCurrentValue() { return "000000012"; } public function getNextValue() { return "000000013"; } }');
+$sequence = new \CmiTestSequence();
+$prefixed = new \CMI\Payment\Model\Sequence\PrefixedSequence($sequence, 'SHOP1-');
+same('order numbers: the prefix starts the next number', 'SHOP1-000000013', $prefixed->getNextValue());
+same('order numbers: and the current one', 'SHOP1-000000012', $prefixed->getCurrentValue());
 check('store key with SKS refused', !TransactionGuard::isValidStoreKey('abcsks9') && TransactionGuard::isValidStoreKey('S-K-S'));
 same('centimes', 108289, TransactionGuard::toMinorUnits(1082.89));
 

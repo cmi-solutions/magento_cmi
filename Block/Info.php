@@ -47,7 +47,7 @@ class Info extends PaymentInfo
             $data[(string) __('Card')] = trim($transaction->cardBrand() . ' **** ' . $transaction->cardLastDigits());
         }
         if ($this->isMerchantView()) {
-            $data[(string) __('CMI payment')] = $this->states->label($transaction->getPaymentState());
+            $data[(string) __('CMI payment')] = $this->states->label(PaymentStateOptions::displayState($transaction));
             if ($transaction->text('environment') === 'test') {
                 $data[(string) __('CMI platform')] = (string) __('Test (no real payment)');
             }

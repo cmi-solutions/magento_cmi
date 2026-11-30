@@ -11,15 +11,17 @@ namespace CMI\Payment\Ui\Component\Listing\Column;
 
 use CMI\Payment\Model\Config\Settings;
 use CMI\Payment\Model\Service\AdminActions;
+use CMI\Payment\Model\Source\PaymentStateOptions;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\UiComponent\ContextInterface;
 use Magento\Framework\View\Element\UiComponentFactory;
 use Magento\Ui\Component\Listing\Columns\Column;
 
 /**
- * "CMI actions" column of the orders grid (Complete Kit): Check CMI on every CMI order, Confirm
- * and Void on a pre-authorized payment, Refund on a captured one. Only the actions the admin user
- * is allowed to do are listed.
+ * "CMI actions" column of the orders grid (Complete Kit): buttons for Check CMI on every CMI order,
+ * Confirm and Void on a pre-authorized payment, Refund on a captured one (a window to enter the
+ * amount). Only the actions the admin user is allowed to do are shown. The buttons are drawn and run
+ * by view/adminhtml/web/js/grid/columns/cmi-actions.js.
  */
 class CmiActions extends Column
 {
@@ -55,7 +57,7 @@ class CmiActions extends Column
         }
         $name = (string) $this->getData('name');
         foreach ($dataSource['data']['items'] as &$item) {
-            $state = (string) (isset($item['cmi_state']) ? $item['cmi_state'] : '');
+            $state = PaymentStateOptions::paymentState((string) (isset($item['cmi_state']) ? $item['cmi_state'] : ''));
             if ($state === '' || empty($item['entity_id'])) {
                 continue;
             }
@@ -93,7 +95,12 @@ class CmiActions extends Column
                         ];
                         break;
                     case AdminActions::REFUND:
-                        $links[$action] = ['href' => $this->urls->getUrl('cmi/transaction/refund', $params), 'label' => __('Refund')];
+                        $links[$action] = [
+                            'href' => $this->urls->getUrl('cmi/transaction/refund', $params),
+                            'label' => __('Refund'),
+                            'refund' => true,
+                            'title' => __('Refund on CMI: order #%1', $number),
+                        ];
                         break;
                 }
             }

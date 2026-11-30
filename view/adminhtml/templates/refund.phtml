@@ -1,6 +1,7 @@
 <?php
 /**
- * CMI payment module for Magento 2: the Refund page of the CMI actions (orders grid, CMI tab).
+ * CMI payment module for Magento 2: the Refund form of the CMI actions (orders grid, CMI tab),
+ * shown in a window (js/actions.js), or as a page without JavaScript.
  *
  * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  */
@@ -20,11 +21,13 @@ $balance = $transaction->balance();
 $base = $order->getBaseCurrency();
 $cancelUrl = $back === 'grid' ? $block->getUrl('sales/order/index') : $block->getUrl('sales/order/view', ['order_id' => (int) $order->getId()]);
 ?>
-<section class="admin__page-section cmi-refund" style="max-width: 640px;">
+<section class="admin__page-section cmi-refund" style="max-width: 640px; margin-bottom: 0;">
     <table class="admin__table-secondary">
         <tbody>
             <tr><th><?= $block->escapeHtml(__('Order')) ?></th><td><?= $block->escapeHtml($order->getIncrementId()) ?></td></tr>
-            <tr><th><?= $block->escapeHtml(__('CMI OrderId')) ?></th><td><?= $block->escapeHtml($transaction->getOid()) ?></td></tr>
+            <?php if ($transaction->getOid() !== (string) $order->getIncrementId()): ?>
+                <tr><th><?= $block->escapeHtml(__('CMI OrderId')) ?></th><td><?= $block->escapeHtml($transaction->getOid()) ?></td></tr>
+            <?php endif; ?>
             <tr><th><?= $block->escapeHtml(__('Amount charged by CMI')) ?></th><td><?= $block->escapeHtml(number_format($balance['total'], 2, '.', ' ') . ' ' . $transaction->text('currency_iso')) ?></td></tr>
             <?php if ($balance['refunded'] > 0): ?>
                 <tr><th><?= $block->escapeHtml(__('Refunded on CMI')) ?></th><td><?= $block->escapeHtml(number_format($balance['refunded'], 2, '.', ' ') . ' ' . $transaction->text('currency_iso')) ?></td></tr>
@@ -34,9 +37,9 @@ $cancelUrl = $back === 'grid' ? $block->getUrl('sales/order/index') : $block->ge
     </table>
 
     <?php if ($refundable <= 0): ?>
-        <div class="message message-notice"><?= $block->escapeHtml(__('This payment has been fully refunded.')) ?></div>
+        <div class="message message-notice cmi-refund-done"><?= $block->escapeHtml(__('This payment has been fully refunded.')) ?></div>
     <?php else: ?>
-        <form method="post" action="<?= $block->escapeUrl($block->getUrl('cmi/transaction/refund', $params)) ?>" style="margin-top: 20px;"
+        <form method="post" id="cmi-refund-form" class="cmi-refund-form" action="<?= $block->escapeUrl($block->getUrl('cmi/transaction/refund', $params)) ?>" style="margin-top: 20px;"
               onsubmit="return confirm('<?= $block->escapeHtml($block->escapeJsQuote(__('Refund this amount to the customer on CMI? A credit memo is created; this cannot be undone.'))) ?>');">
             <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getFormKey()) ?>">
             <div class="admin__field _required">
@@ -59,7 +62,7 @@ $cancelUrl = $back === 'grid' ? $block->getUrl('sales/order/index') : $block->ge
             </div>
             <div class="actions" style="margin-top: 20px;">
                 <button type="submit" class="action-primary" id="cmi-refund-submit"><span><?= $block->escapeHtml(__('Refund on CMI')) ?></span></button>
-                <a class="action-secondary" href="<?= $block->escapeUrl($cancelUrl) ?>" style="margin-left: 10px;"><?= $block->escapeHtml(__('Back')) ?></a>
+                <a class="action-secondary cmi-refund-cancel" href="<?= $block->escapeUrl($cancelUrl) ?>" style="margin-left: 10px;"><?= $block->escapeHtml(__('Cancel')) ?></a>
             </div>
         </form>
     <?php endif; ?>

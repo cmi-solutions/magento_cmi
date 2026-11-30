@@ -15,15 +15,16 @@ use Magento\Sales\Model\Order;
 
 /**
  * The module's order statuses: "Awaiting CMI payment" and "CMI payment declined" (Pending
- * Payment state), "CMI payment authorized (to confirm)" (Processing state). Kept on uninstall:
- * orders use them.
+ * Payment state), "CMI payment authorized (to confirm)" (Processing state), "Partially refunded"
+ * (Processing and Complete states). Kept on uninstall: orders use them.
  */
 class InstallOrderStatuses
 {
     const STATUSES = [
-        Settings::STATUS_AWAITING => ['Awaiting CMI payment', Order::STATE_PENDING_PAYMENT],
-        Settings::STATUS_DECLINED => ['CMI payment declined', Order::STATE_PENDING_PAYMENT],
-        Settings::STATUS_PREAUTHORIZED => ['CMI payment authorized (to confirm)', Order::STATE_PROCESSING],
+        Settings::STATUS_AWAITING => ['Awaiting CMI payment', [Order::STATE_PENDING_PAYMENT]],
+        Settings::STATUS_DECLINED => ['CMI payment declined', [Order::STATE_PENDING_PAYMENT]],
+        Settings::STATUS_PREAUTHORIZED => ['CMI payment authorized (to confirm)', [Order::STATE_PROCESSING]],
+        Settings::STATUS_PARTIALLY_REFUNDED => ['Partially refunded', [Order::STATE_PROCESSING, Order::STATE_COMPLETE]],
     ];
 
     /**
@@ -35,14 +36,16 @@ class InstallOrderStatuses
         $db = $setup->getConnection();
         $statusTable = $setup->getTable('sales_order_status');
         $stateTable = $setup->getTable('sales_order_status_state');
-        foreach (self::STATUSES as $status => list($label, $state)) {
+        foreach (self::STATUSES as $status => list($label, $states)) {
             $db->insertOnDuplicate($statusTable, ['status' => $status, 'label' => $label], ['label']);
-            $db->insertOnDuplicate($stateTable, [
-                'status' => $status,
-                'state' => $state,
-                'is_default' => 0,
-                'visible_on_front' => 1,
-            ], ['visible_on_front']);
+            foreach ($states as $state) {
+                $db->insertOnDuplicate($stateTable, [
+                    'status' => $status,
+                    'state' => $state,
+                    'is_default' => 0,
+                    'visible_on_front' => 1,
+                ], ['visible_on_front']);
+            }
         }
     }
 }

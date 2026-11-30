@@ -1,24 +1,15 @@
 <?xml version="1.0"?>
 <!--
 /**
- * CMI payment module for Magento 2: CMI OrderId and state in the orders grid, and Check CMI
- * for the selected orders.
+ * CMI payment module for Magento 2: CMI payment state and CMI actions (buttons) in the orders grid.
+ * The CMI OrderId is the order number, so it has no column. "Check CMI" for the selected orders is
+ * in the grid's actions (Plugin\OrderGridMassAction).
  *
  * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  */
 -->
-<!-- The CMI columns of the orders grid ("Check CMI" in its actions: Plugin\OrderGridMassAction). -->
 <listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
     <columns name="sales_order_columns">
-        <column name="cmi_oid">
-            <argument name="data" xsi:type="array">
-                <item name="config" xsi:type="array">
-                    <item name="filter" xsi:type="string">text</item>
-                    <item name="label" xsi:type="string" translate="true">CMI OrderId</item>
-                    <item name="sortOrder" xsi:type="number">200</item>
-                </item>
-            </argument>
-        </column>
         <column name="cmi_state">
             <argument name="data" xsi:type="array">
                 <item name="options" xsi:type="object">CMI\Payment\Model\Source\PaymentStateOptions</item>
@@ -34,6 +25,7 @@
         <actionsColumn name="cmi_actions" class="CMI\Payment\Ui\Component\Listing\Column\CmiActions">
             <argument name="data" xsi:type="array">
                 <item name="config" xsi:type="array">
+                    <item name="component" xsi:type="string">CMI_Payment/js/grid/columns/cmi-actions</item>
                     <item name="indexField" xsi:type="string">entity_id</item>
                     <item name="label" xsi:type="string" translate="true">CMI actions</item>
                     <item name="sortOrder" xsi:type="number">202</item>

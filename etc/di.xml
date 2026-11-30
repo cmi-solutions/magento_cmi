@@ -104,6 +104,11 @@
         </arguments>
     </type>
 
+    <!-- The Order ID prefix of the CMI settings starts the numbers of new orders. -->
+    <type name="Magento\SalesSequence\Model\Manager">
+        <plugin name="cmi_payment_order_number_prefix" type="CMI\Payment\Plugin\OrderNumberPrefix"/>
+    </type>
+
     <!-- CMI column of the orders grid: CMI OrderId and payment state. -->
     <virtualType name="Magento\Sales\Model\ResourceModel\Order\Grid">
         <arguments>
@@ -116,13 +121,15 @@
             </argument>
             <argument name="columns" xsi:type="array">
                 <item name="cmi_oid" xsi:type="string">cmi_transaction.oid</item>
-                <item name="cmi_state" xsi:type="string">cmi_transaction.payment_state</item>
+                <item name="cmi_state" xsi:type="string">IF(cmi_transaction.payment_state = 'confirmed' AND cmi_transaction.refunded > 0, 'partially_refunded', cmi_transaction.payment_state)</item>
             </argument>
         </arguments>
     </virtualType>
 
-    <!-- Why CMI refused a refund (Magento 2.0's credit memo service loses the message). -->
+    <!-- Why CMI refused a refund (Magento 2.0's credit memo service loses the message), and after a
+         refund of a CMI order: "Partially refunded", or closed once fully refunded. -->
     <type name="Magento\Sales\Model\Service\CreditmemoService">
         <plugin name="cmi_payment_creditmemo_refund_message" type="CMI\Payment\Plugin\CreditmemoRefundMessage"/>
+        <plugin name="cmi_payment_refund_status" type="CMI\Payment\Plugin\RefundStatus"/>
     </type>
 </config>

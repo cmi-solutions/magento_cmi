@@ -42,6 +42,8 @@ class OrderUpdater
     private $invoiceSender;
     /** @var SyncContext */
     private $sync;
+    /** @var OrderStatuses */
+    private $statuses;
     /** @var Log */
     private $log;
 
@@ -53,6 +55,7 @@ class OrderUpdater
         OrderSender $orderSender,
         InvoiceSender $invoiceSender,
         SyncContext $sync,
+        OrderStatuses $statuses,
         Log $log
     ) {
         $this->orderRepository = $orderRepository;
@@ -62,6 +65,7 @@ class OrderUpdater
         $this->orderSender = $orderSender;
         $this->invoiceSender = $invoiceSender;
         $this->sync = $sync;
+        $this->statuses = $statuses;
         $this->log = $log;
     }
 
@@ -212,6 +216,37 @@ class OrderUpdater
                 $this->log->error('CMI: invoice e-mail of order ' . $order->getIncrementId() . ' not sent: ' . $e->getMessage());
             }
         }
+    }
+
+    /**
+     * After a refund of a CMI order: "Partially refunded" while a part of the payment remains, closed
+     * once it is all refunded (Magento leaves an order open after a refund made as an amount, when
+     * its items were not refunded one by one).
+     *
+     * @return void
+     */
+    public function markRefunded(Order $order)
+    {
+        $paid = (float) $order->getBaseTotalPaid();
+        $refunded = (float) $order->getBaseTotalRefunded();
+        if ($refunded <= 0.0001 || $paid <= 0.0001 || !in_array($order->getState(), [Order::STATE_PROCESSING, Order::STATE_COMPLETE, Order::STATE_CLOSED], true)) {
+            return;
+        }
+        if ($refunded >= $paid - 0.0001) {
+            if ($order->getState() === Order::STATE_CLOSED) {
+                return;
+            }
+            $status = (string) $order->getConfig()->getStateDefaultStatus(Order::STATE_CLOSED);
+            $order->setState(Order::STATE_CLOSED)->setStatus($status);
+            $order->addStatusHistoryComment((string) __('The CMI payment is fully refunded: the order is closed.'), $status);
+        } else {
+            if ($order->getState() === Order::STATE_CLOSED || $order->getStatus() === Settings::STATUS_PARTIALLY_REFUNDED) {
+                return;
+            }
+            $this->statuses->ensurePartiallyRefunded();
+            $order->setStatus(Settings::STATUS_PARTIALLY_REFUNDED);
+        }
+        $this->orderRepository->save($order);
     }
 
     /**
