@@ -37,7 +37,7 @@ define([
             dataType: 'html',
             showLoader: true
         }).done(function (html) {
-            var box;
+            var box, submit, cancel, buttons;
 
             if (!/cmi-refund-form|cmi-refund-done/.test(html)) {
                 // Not the form (e.g. the admin session expired): open the refund page itself.
@@ -46,19 +46,44 @@ define([
                 return;
             }
             box = $('<div class="cmi-refund-window"></div>').html(html);
-            box.on('click', '.cmi-refund-cancel', function () {
-                box.modal('closeModal');
-
-                return false;
-            });
+            // The form's own buttons (for the page without JavaScript) become the window's footer.
+            submit = box.find('#cmi-refund-submit');
+            cancel = box.find('.cmi-refund-cancel');
+            box.find('.cmi-refund-buttons').hide();
+            buttons = [{
+                text: $.trim(cancel.text()) || 'Cancel',
+                'class': 'action-secondary',
+                click: function () {
+                    this.closeModal();
+                }
+            }];
+            if (submit.length) {
+                buttons.push({
+                    text: $.trim(submit.text()),
+                    'class': 'action-primary',
+                    click: function () {
+                        // The form's submit button: the browser checks the amount, then the form asks to confirm.
+                        submit[0].click();
+                    }
+                });
+            }
             box.modal({
                 title: action.title || action.label,
                 type: 'popup',
                 modalClass: 'cmi-refund-modal',
-                buttons: [],
+                buttons: buttons,
                 closed: function () {
                     box.remove();
                 }
+            });
+            // A window the size of its form, centred (Magento's popups are 75% of the page wide).
+            box.closest('.modal-inner-wrap').css({
+                width: '600px',
+                maxWidth: 'calc(100% - 40px)',
+                left: 0,
+                right: 0,
+                marginLeft: 'auto',
+                marginRight: 'auto'
             });
             box.modal('openModal');
             box.find('#cmi-refund-amount').trigger('focus');
