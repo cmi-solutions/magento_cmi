@@ -1,7 +1,8 @@
 <?php
 /**
  * CMI payment module for Magento 2: the Refund form of the CMI actions (orders grid, CMI tab),
- * shown in a window (js/actions.js), or as a page without JavaScript.
+ * shown in a window (js/actions.js moves its buttons to the window's footer), or as a page
+ * without JavaScript.
  *
  * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  */
@@ -18,49 +19,62 @@ $refundable = (float) $block->getData('refundable');
 $back = (string) $block->getData('back');
 $params = ['order_id' => (int) $order->getId()] + ($back === 'grid' ? ['back' => 'grid'] : []);
 $balance = $transaction->balance();
-$base = $order->getBaseCurrency();
+$baseCode = (string) $order->getBaseCurrencyCode();
+$charged = $transaction->text('currency_iso');
 $cancelUrl = $back === 'grid' ? $block->getUrl('sales/order/index') : $block->getUrl('sales/order/view', ['order_id' => (int) $order->getId()]);
+// Every amount written the same way: 1 250.00 MAD.
+$money = static function ($amount, $code) {
+    return number_format((float) $amount, 2, '.', ' ') . ' ' . $code;
+};
+$row = 'padding: 8px 12px; border-bottom: 1px solid #e3e3e3;';
 ?>
-<section class="admin__page-section cmi-refund" style="max-width: 640px; margin-bottom: 0;">
-    <table class="admin__table-secondary">
+<section class="cmi-refund" style="max-width: 560px;">
+    <table style="width: 100%; border-collapse: collapse; background: #f8f8f8; border: 1px solid #e3e3e3;">
         <tbody>
-            <tr><th><?= $block->escapeHtml(__('Order')) ?></th><td><?= $block->escapeHtml($order->getIncrementId()) ?></td></tr>
             <?php if ($transaction->getOid() !== (string) $order->getIncrementId()): ?>
-                <tr><th><?= $block->escapeHtml(__('CMI OrderId')) ?></th><td><?= $block->escapeHtml($transaction->getOid()) ?></td></tr>
+                <tr>
+                    <th scope="row" style="<?= /* @noEscape */ $row ?> font-weight: 400; text-align: left;"><?= $block->escapeHtml(__('CMI OrderId')) ?></th>
+                    <td style="<?= /* @noEscape */ $row ?> text-align: right;"><?= $block->escapeHtml($transaction->getOid()) ?></td>
+                </tr>
             <?php endif; ?>
-            <tr><th><?= $block->escapeHtml(__('Amount charged by CMI')) ?></th><td><?= $block->escapeHtml(number_format($balance['total'], 2, '.', ' ') . ' ' . $transaction->text('currency_iso')) ?></td></tr>
+            <tr>
+                <th scope="row" style="<?= /* @noEscape */ $row ?> font-weight: 400; text-align: left;"><?= $block->escapeHtml(__('Amount charged by CMI')) ?></th>
+                <td style="<?= /* @noEscape */ $row ?> text-align: right; white-space: nowrap;"><?= $block->escapeHtml($money($balance['total'], $charged)) ?></td>
+            </tr>
             <?php if ($balance['refunded'] > 0): ?>
-                <tr><th><?= $block->escapeHtml(__('Refunded on CMI')) ?></th><td><?= $block->escapeHtml(number_format($balance['refunded'], 2, '.', ' ') . ' ' . $transaction->text('currency_iso')) ?></td></tr>
+                <tr>
+                    <th scope="row" style="<?= /* @noEscape */ $row ?> font-weight: 400; text-align: left;"><?= $block->escapeHtml(__('Refunded on CMI')) ?></th>
+                    <td style="<?= /* @noEscape */ $row ?> text-align: right; white-space: nowrap;"><?= $block->escapeHtml($money($balance['refunded'], $charged)) ?></td>
+                </tr>
             <?php endif; ?>
-            <tr><th><?= $block->escapeHtml(__('Can still be refunded')) ?></th><td><strong><?= $block->escapeHtml($base->formatTxt($refundable)) ?></strong></td></tr>
+            <tr>
+                <th scope="row" style="padding: 8px 12px; text-align: left;"><?= $block->escapeHtml(__('Can still be refunded')) ?></th>
+                <td style="padding: 8px 12px; text-align: right; white-space: nowrap; font-weight: 600;"><?= $block->escapeHtml($money($refundable, $baseCode)) ?></td>
+            </tr>
         </tbody>
     </table>
 
     <?php if ($refundable <= 0): ?>
-        <div class="message message-notice cmi-refund-done"><?= $block->escapeHtml(__('This payment has been fully refunded.')) ?></div>
+        <div class="message message-notice cmi-refund-done" style="margin-top: 20px;"><?= $block->escapeHtml(__('This payment has been fully refunded.')) ?></div>
     <?php else: ?>
-        <form method="post" id="cmi-refund-form" class="cmi-refund-form" action="<?= $block->escapeUrl($block->getUrl('cmi/transaction/refund', $params)) ?>" style="margin-top: 20px;"
+        <form method="post" id="cmi-refund-form" class="cmi-refund-form" action="<?= $block->escapeUrl($block->getUrl('cmi/transaction/refund', $params)) ?>" style="margin-top: 24px;"
               onsubmit="return confirm('<?= $block->escapeHtml($block->escapeJsQuote(__('Refund this amount to the customer on CMI? A credit memo is created; this cannot be undone.'))) ?>');">
             <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getFormKey()) ?>">
-            <div class="admin__field _required">
-                <label class="admin__field-label" for="cmi-refund-amount"><span><?= $block->escapeHtml(__('Amount to refund (%1)', $base->getCode())) ?></span></label>
-                <div class="admin__field-control">
-                    <input class="admin__control-text" type="number" step="0.01" min="0.01" max="<?= $block->escapeHtml(number_format($refundable, 2, '.', '')) ?>"
-                           name="amount" id="cmi-refund-amount" value="<?= $block->escapeHtml(number_format($refundable, 2, '.', '')) ?>" required style="max-width: 200px;">
-                    <div class="admin__field-note"><?= $block->escapeHtml(__('The whole amount refunds the order (items and shipping); a smaller amount is a partial refund.')) ?>
-                        <?php if ($base->getCode() !== $transaction->text('currency_iso')): ?>
-                            <?= $block->escapeHtml(__('CMI refunds it in MAD, at the rate applied at payment.')) ?>
-                        <?php endif; ?>
-                    </div>
+            <div style="margin-bottom: 18px;">
+                <label for="cmi-refund-amount" style="display: block; margin-bottom: 6px; font-weight: 600;"><?= $block->escapeHtml(__('Amount to refund (%1)', $baseCode)) ?> <span style="color: #e22626;">*</span></label>
+                <input class="admin__control-text" type="number" step="0.01" min="0.01" max="<?= $block->escapeHtml(number_format($refundable, 2, '.', '')) ?>"
+                       name="amount" id="cmi-refund-amount" value="<?= $block->escapeHtml(number_format($refundable, 2, '.', '')) ?>" required style="width: 200px;">
+                <div style="margin-top: 6px; color: #6f6f6f; font-size: 1.2rem;"><?= $block->escapeHtml(__('The whole amount refunds the order (items and shipping); a smaller amount is a partial refund.')) ?>
+                    <?php if ($baseCode !== $charged): ?>
+                        <?= $block->escapeHtml(__('CMI refunds it in MAD, at the rate applied at payment.')) ?>
+                    <?php endif; ?>
                 </div>
             </div>
-            <div class="admin__field">
-                <label class="admin__field-label" for="cmi-refund-reason"><span><?= $block->escapeHtml(__('Reason (optional)')) ?></span></label>
-                <div class="admin__field-control">
-                    <input class="admin__control-text" type="text" name="reason" id="cmi-refund-reason" maxlength="255">
-                </div>
+            <div>
+                <label for="cmi-refund-reason" style="display: block; margin-bottom: 6px; font-weight: 600;"><?= $block->escapeHtml(__('Reason (optional)')) ?></label>
+                <input class="admin__control-text" type="text" name="reason" id="cmi-refund-reason" maxlength="255" style="width: 100%;">
             </div>
-            <div class="actions" style="margin-top: 20px;">
+            <div class="cmi-refund-buttons" style="margin-top: 24px;">
                 <button type="submit" class="action-primary" id="cmi-refund-submit"><span><?= $block->escapeHtml(__('Refund on CMI')) ?></span></button>
                 <a class="action-secondary cmi-refund-cancel" href="<?= $block->escapeUrl($cancelUrl) ?>" style="margin-left: 10px;"><?= $block->escapeHtml(__('Cancel')) ?></a>
             </div>
