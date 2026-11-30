@@ -42,9 +42,12 @@ class OrderStatuses
     }
 
     /**
-     * Create the status (or rename it when $rename), assigned to the Processing state.
+     * Create the status (or rename it when $rename), assigned to the Processing state (or the
+     * states given).
+     *
+     * @param string[] $states
      */
-    public function ensure(string $status, string $label, bool $rename = false): void
+    public function ensure(string $status, string $label, bool $rename = false, array $states = [Order::STATE_PROCESSING]): void
     {
         $db = $this->resource->getConnection('sales');
         $table = $this->resource->getTableName('sales_order_status', 'sales');
@@ -53,12 +56,22 @@ class OrderStatuses
         } elseif ($rename) {
             $db->update($table, ['label' => $label], ['status = ?' => $status]);
         }
-        $db->insertOnDuplicate($this->resource->getTableName('sales_order_status_state', 'sales'), [
-            'status' => $status,
-            'state' => Order::STATE_PROCESSING,
-            'is_default' => 0,
-            'visible_on_front' => 1,
-        ], ['state']);
+        foreach ($states as $state) {
+            $db->insertOnDuplicate($this->resource->getTableName('sales_order_status_state', 'sales'), [
+                'status' => $status,
+                'state' => $state,
+                'is_default' => 0,
+                'visible_on_front' => 1,
+            ], ['state']);
+        }
+    }
+
+    /** "Partially refunded": a CMI order of which a part was refunded (Processing or Complete). */
+    public function ensurePartiallyRefunded(): void
+    {
+        if ($this->label(Settings::STATUS_PARTIALLY_REFUNDED) === null) {
+            $this->ensure(Settings::STATUS_PARTIALLY_REFUNDED, 'Partially refunded', false, [Order::STATE_PROCESSING, Order::STATE_COMPLETE]);
+        }
     }
 
     /** The fixed statuses for captured payments, with their default labels. */

@@ -66,7 +66,8 @@ $panel = $block->getPanel();
                     </form>
                 <?php endif; ?>
                 <?php if (in_array('refund', $panel['actions'], true)): ?>
-                    <a class="action-secondary" id="cmi-refund" href="<?= $block->escapeUrl($panel['refund_url']) ?>"><span><?= $block->escapeHtml(__('Refund')) ?></span></a>
+                    <a class="action-secondary" id="cmi-refund" href="<?= $block->escapeUrl($panel['refund_url']) ?>"
+                       data-mage-init="<?= $block->escapeHtmlAttr((string) json_encode(['CMI_Payment/js/action-button' => ['href' => $panel['refund_url'], 'label' => (string) __('Refund'), 'refund' => true, 'title' => (string) __('Refund on CMI: order #%1', $block->getOrder()->getIncrementId())]])) ?>"><span><?= $block->escapeHtml(__('Refund')) ?></span></a>
                 <?php endif; ?>
                 <?php if (in_array('check', $panel['actions'], true)): ?>
                     <form method="post" action="<?= $block->escapeUrl($panel['check_url']) ?>" style="display: inline;">

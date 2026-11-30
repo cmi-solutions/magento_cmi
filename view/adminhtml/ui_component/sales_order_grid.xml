@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!--
 /**
- * CMI payment module for Magento 2: CMI OrderId and state in the orders grid, and Check CMI
- * for the selected orders.
+ * CMI payment module for Magento 2: CMI payment state and CMI actions in the orders grid, and Check
+ * CMI for the selected orders. (The CMI OrderId is the order number, so it has no column.)
  *
  * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
  */
@@ -20,13 +20,6 @@
         </massaction>
     </listingToolbar>
     <columns name="sales_order_columns">
-        <column name="cmi_oid" sortOrder="200">
-            <settings>
-                <filter>text</filter>
-                <label translate="true">CMI OrderId</label>
-                <visible>true</visible>
-            </settings>
-        </column>
         <column name="cmi_state" component="Magento_Ui/js/grid/columns/select" sortOrder="201">
             <settings>
                 <options class="CMI\Payment\Model\Source\PaymentStateOptions"/>
@@ -36,7 +29,7 @@
                 <visible>true</visible>
             </settings>
         </column>
-        <actionsColumn name="cmi_actions" class="CMI\Payment\Ui\Component\Listing\Column\CmiActions" sortOrder="202">
+        <actionsColumn name="cmi_actions" class="CMI\Payment\Ui\Component\Listing\Column\CmiActions" component="CMI_Payment/js/grid/columns/cmi-actions" sortOrder="202">
             <settings>
                 <label translate="true">CMI actions</label>
                 <indexField>entity_id</indexField>

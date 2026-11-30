@@ -24,9 +24,10 @@ use Magento\Sales\Model\Order;
 class InstallOrderStatuses implements DataPatchInterface
 {
     private const STATUSES = [
-        Settings::STATUS_AWAITING => ['Awaiting CMI payment', Order::STATE_PENDING_PAYMENT],
-        Settings::STATUS_DECLINED => ['CMI payment declined', Order::STATE_PENDING_PAYMENT],
-        Settings::STATUS_PREAUTHORIZED => ['CMI payment authorized (to confirm)', Order::STATE_PROCESSING],
+        Settings::STATUS_AWAITING => ['Awaiting CMI payment', [Order::STATE_PENDING_PAYMENT]],
+        Settings::STATUS_DECLINED => ['CMI payment declined', [Order::STATE_PENDING_PAYMENT]],
+        Settings::STATUS_PREAUTHORIZED => ['CMI payment authorized (to confirm)', [Order::STATE_PROCESSING]],
+        Settings::STATUS_PARTIALLY_REFUNDED => ['Partially refunded', [Order::STATE_PROCESSING, Order::STATE_COMPLETE]],
     ];
 
     /** @var ModuleDataSetupInterface */
@@ -42,14 +43,16 @@ class InstallOrderStatuses implements DataPatchInterface
         $db = $this->setup->getConnection();
         $statusTable = $this->setup->getTable('sales_order_status');
         $stateTable = $this->setup->getTable('sales_order_status_state');
-        foreach (self::STATUSES as $status => [$label, $state]) {
+        foreach (self::STATUSES as $status => [$label, $states]) {
             $db->insertOnDuplicate($statusTable, ['status' => $status, 'label' => $label], ['label']);
-            $db->insertOnDuplicate($stateTable, [
-                'status' => $status,
-                'state' => $state,
-                'is_default' => 0,
-                'visible_on_front' => 1,
-            ], ['visible_on_front']);
+            foreach ($states as $state) {
+                $db->insertOnDuplicate($stateTable, [
+                    'status' => $status,
+                    'state' => $state,
+                    'is_default' => 0,
+                    'visible_on_front' => 1,
+                ], ['visible_on_front']);
+            }
         }
 
         return $this;

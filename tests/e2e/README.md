@@ -35,10 +35,10 @@ docker compose down -v           # remove everything
 
 | Scenario | Checks |
 | --- | --- |
-| `automatic` | order awaiting payment, payment record, signed form accepted by the mock, `ACTION=POSTAUTH`, invoice paid, order e-mail after payment, repeated / tampered / unsigned callbacks, result page and its key, partial then full refund with credit memos |
+| `automatic` | order awaiting payment, order number with the Order ID prefix = CMI OrderId, payment record, signed form accepted by the mock, `ACTION=POSTAUTH`, invoice paid, order e-mail after payment, repeated / tampered / unsigned callbacks, result page and its key, partial refund (status and grid: Partially refunded) then full refund with credit memos |
 | `manual` | pre-authorization with an open authorization, Invoice > Capture Online (PostAuth), second capture refused, Cancel voids on CMI |
 | `decline` | declined payment, Pay again, approved retry, late decline ignored |
-| `browser-first` | customer back before the callback, then the callback captures |
+| `browser-first` | lost callback, the customer's return records the result: automatic (captured through the API, then CMI's late callback answered APPROVED), manual (pre-authorized), declined (Pay again; a repeated decline adds nothing), Standard Kit (pre-authorized) |
 | `cancel` | Cancel on CMI's page without and after payment, wrong key |
 | `foreign` | another website's transaction under the same OrderId is reported, never used |
 | `pending` | lost callback found by the automatic check, abandoned order cancelled, next check planned |
@@ -54,9 +54,9 @@ docker compose down -v           # remove everything
 | `test-mode` | test platform shown at checkout, on the paid order and in an admin system message; none of it in production |
 | `settings-hosts` | only CMI's https hosts accepted for its addresses, unless the deployment allows others |
 | `encoded-oid` | an OrderId rewritten with HTML entities keeps its signature but resolves only to its own order; malformed OrderIds refused |
-| `admin-actions` | the CMI actions (orders grid, CMI tab): actions offered per payment state, Confirm (captured, invoiced, refused twice), Refund of 50 then of the rest, over-refund refused, Void (voided, order cancelled), Refund of everything at once (items refunded, order closed) |
+| `admin-actions` | the CMI actions (orders grid, CMI tab): actions offered per payment state, Confirm (captured, invoiced, refused twice), Refund of 50 (Partially refunded) then of the rest (order closed), over-refund refused, Void (voided, order cancelled), Refund of everything at once (items refunded, order closed) |
 | `captured-status` | "Order status after capture": the choices (Suspected Fraud never), Custom refused without a name, created in the Processing state, renamed; captured orders get the chosen status, also when confirmed later; without an Order ID prefix the CMI OrderId is the order number |
 
-`admin-acl.php` (run in a shop: `docker compose exec -u www-data m237 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can.
+`admin-acl.php` (run in a shop: `docker compose exec -u www-data m237 php /cmi-tests/admin-acl.php`) logs in temporary admin users: a role that may only view orders is denied Check CMI, Void at CMI and credit memos, and Magento's Void does not void on CMI; a role allowed to cancel orders can; with every CMI permission, the orders grid draws the CMI actions as buttons (Check CMI and Refund for a captured payment), the Refund window loads its form, and a refund from it makes the order Partially refunded.
 
 `upgrade.sh` removes version 2 and its data from a shop, installs 1.4.7 with 1.x settings (plain-text secrets, a website-level Client ID) and two 1.x orders, then updates as the README says (delete `app/code/cmi/cmiecom`, install 2.0.0, `setup:upgrade`) and checks the settings migration, the order statuses, Check CMI on the order paid with 1.x, and a 1.x payment answered by CMI after the update at the 1.x callback address.

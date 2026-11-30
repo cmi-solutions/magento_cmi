@@ -109,6 +109,16 @@
         </arguments>
     </type>
 
+    <!-- The Order ID prefix of the CMI settings starts the numbers of new orders. -->
+    <type name="Magento\SalesSequence\Model\Manager">
+        <plugin name="cmi_payment_order_number_prefix" type="CMI\Payment\Plugin\OrderNumberPrefix"/>
+    </type>
+
+    <!-- After a refund of a CMI order: "Partially refunded", or closed once fully refunded. -->
+    <type name="Magento\Sales\Api\CreditmemoManagementInterface">
+        <plugin name="cmi_payment_refund_status" type="CMI\Payment\Plugin\RefundStatus"/>
+    </type>
+
     <!-- CMI column of the orders grid: CMI OrderId and payment state. -->
     <virtualType name="Magento\Sales\Model\ResourceModel\Order\Grid">
         <arguments>
@@ -121,7 +131,7 @@
             </argument>
             <argument name="columns" xsi:type="array">
                 <item name="cmi_oid" xsi:type="string">cmi_transaction.oid</item>
-                <item name="cmi_state" xsi:type="string">cmi_transaction.payment_state</item>
+                <item name="cmi_state" xsi:type="string">IF(cmi_transaction.payment_state = 'confirmed' AND cmi_transaction.refunded > 0, 'partially_refunded', cmi_transaction.payment_state)</item>
             </argument>
         </arguments>
     </virtualType>

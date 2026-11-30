@@ -20,8 +20,9 @@ use Magento\Framework\Controller\ResultInterface;
 use Magento\Sales\Model\Order;
 
 /**
- * Refund (CMI actions): a page to enter the amount (the whole remaining amount by default), then
- * an online credit memo of that amount, refunded on CMI.
+ * Refund (CMI actions): the form to enter the amount (the whole remaining amount by default),
+ * shown in a window (requested with isAjax) or as a page, then an online credit memo of that
+ * amount, refunded on CMI.
  */
 class Refund extends AbstractAction implements HttpGetActionInterface, HttpPostActionInterface
 {
@@ -35,9 +36,14 @@ class Refund extends AbstractAction implements HttpGetActionInterface, HttpPostA
                 return $this->actions->refund($order, $transaction, $amount, $reason);
             });
         }
+        $ajax = (bool) $this->getRequest()->getParam('isAjax');
         $order = $this->order();
         $transaction = $order ? $this->transaction($order) : null;
         if (!$order || !$transaction || !$this->actions->isAllowed(AdminActions::REFUND)) {
+            if ($ajax) {
+                return $this->resultFactory->create(ResultFactory::TYPE_RAW)
+                    ->setContents('<div class="message message-error cmi-refund-done">' . $this->escape((string) __('No CMI payment was found for this order.')) . '</div>');
+            }
             $this->messageManager->addErrorMessage(__('No CMI payment was found for this order.'));
 
             return $this->back($order);
@@ -51,8 +57,16 @@ class Refund extends AbstractAction implements HttpGetActionInterface, HttpPostA
             $block->setData('order', $order)->setData('transaction', $transaction)
                 ->setData('refundable', $this->actions->refundable($order))
                 ->setData('back', (string) $this->getRequest()->getParam('back'));
+            if ($ajax) {
+                return $this->resultFactory->create(ResultFactory::TYPE_RAW)->setContents((string) $block->toHtml());
+            }
         }
 
         return $page;
+    }
+
+    private function escape(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }

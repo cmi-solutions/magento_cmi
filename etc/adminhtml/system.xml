@@ -129,7 +129,7 @@
                     </field>
                     <field id="oid_prefix" translate="label comment" type="text" sortOrder="90" showInDefault="1" showInWebsite="1" showInStore="0">
                         <label>Order ID prefix</label>
-                        <comment>Leave empty: orders appear in the CMI back office with their Magento order number, for example 000000123. Only if several shops or websites use the same CMI account, give each a different prefix (for example SHOP1-), so their order numbers never collide.</comment>
+                        <comment>Optional. Starts the numbers of new orders (all payment methods), for example SHOP1-000000123, which is also the OrderId in the CMI back office: an order has the same number everywhere. Useful when several shops or websites use the same CMI account: give each a different prefix. Leave empty to keep Magento's order numbers.</comment>
                         <backend_model>CMI\Payment\Model\Config\Backend\OidPrefix</backend_model>
                         <config_path>payment/cmiecom/oid_prefix</config_path>
                     </field>

@@ -137,7 +137,7 @@ class TransactionRepository
         // The orders grid shows the CMI OrderId and state (also kept in line by the grid's join).
         $this->connection->getConnection('sales')->update(
             $this->connection->getTableName('sales_order_grid', 'sales'),
-            ['cmi_oid' => $transaction->getOid(), 'cmi_state' => $transaction->getPaymentState()],
+            ['cmi_oid' => $transaction->getOid(), 'cmi_state' => \CMI\Payment\Model\Source\PaymentStateOptions::displayState($transaction)],
             ['entity_id = ?' => $transaction->getOrderId()]
         );
     }
