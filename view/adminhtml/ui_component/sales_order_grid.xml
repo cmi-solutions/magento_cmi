@@ -10,6 +10,21 @@
 -->
 <listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
     <columns name="sales_order_columns">
+        <!-- Drawn as HTML: a refunded CMI order's total struck through, then what remains (Plugin\RefundedGridTotals). -->
+        <column name="base_grand_total">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="bodyTmpl" xsi:type="string">ui/grid/cells/html</item>
+                </item>
+            </argument>
+        </column>
+        <column name="grand_total">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="bodyTmpl" xsi:type="string">ui/grid/cells/html</item>
+                </item>
+            </argument>
+        </column>
         <column name="cmi_state">
             <argument name="data" xsi:type="array">
                 <item name="options" xsi:type="object">CMI\Payment\Model\Source\PaymentStateOptions</item>

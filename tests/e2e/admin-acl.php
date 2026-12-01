@@ -162,6 +162,14 @@ try {
     $paid = order($paidId);
     check('Refund from the window: 20 refunded, back to the grid, Partially refunded', abs((float) $paid->getBaseTotalRefunded() - 20.0) < 0.001
         && strpos($done['location'], 'sales/order') !== false && $paid->getStatus() === \CMI\Payment\Model\Config\Settings::STATUS_PARTIALLY_REFUNDED, $done['location'] . ' ' . $paid->getStatus());
+    $after = json_decode(admin('GET', '/admin/mui/index/render/?namespace=sales_order_grid&isAjax=true&filters%5Bincrement_id%5D=' . rawurlencode((string) $paid->getIncrementId()), [], ['Accept: application/json', 'X-Requested-With: XMLHttpRequest'])['body'], true);
+    $cell = '';
+    foreach (isset($after['items']) ? $after['items'] : [] as $item) {
+        if ((int) $item['entity_id'] === $paidId) {
+            $cell = (string) $item['base_grand_total'];
+        }
+    }
+    check('orders grid: the refunded total struck through, then the 150.00 that remain', strpos($cell, 'line-through') !== false && strpos($cell, '170.00') !== false && strpos($cell, '150.00') !== false, strip_tags($cell));
 } finally {
     $writer->save('admin/security/use_form_key', '1');
     get(\Magento\Framework\App\Cache\TypeListInterface::class)->cleanType('config');
