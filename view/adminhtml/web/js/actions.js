@@ -13,6 +13,17 @@ define([
     'use strict';
 
     /**
+     * A text as HTML: Magento's windows print their title, message and button labels as HTML, and
+     * these texts hold the order number, which another extension or an import may have set.
+     *
+     * @param {*} value
+     * @returns {String}
+     */
+    function escape(value) {
+        return $('<div></div>').text(value === null || value === undefined ? '' : String(value)).html();
+    }
+
+    /**
      * Posts to an admin address with the form key, as a form of the page would.
      *
      * @param {String} url
@@ -51,7 +62,7 @@ define([
             cancel = box.find('.cmi-refund-cancel');
             box.find('.cmi-refund-buttons').hide();
             buttons = [{
-                text: $.trim(cancel.text()) || 'Cancel',
+                text: escape($.trim(cancel.text()) || 'Cancel'),
                 'class': 'action-secondary',
                 click: function () {
                     this.closeModal();
@@ -59,7 +70,7 @@ define([
             }];
             if (submit.length) {
                 buttons.push({
-                    text: $.trim(submit.text()),
+                    text: escape($.trim(submit.text())),
                     'class': 'action-primary',
                     click: function () {
                         // The form's submit button: the browser checks the amount, then the form asks to confirm.
@@ -68,7 +79,7 @@ define([
                 });
             }
             box.modal({
-                title: action.title || action.label,
+                title: escape(action.title || action.label),
                 type: 'popup',
                 modalClass: 'cmi-refund-modal',
                 buttons: buttons,
@@ -104,8 +115,8 @@ define([
             }
             if (action.confirm) {
                 confirm({
-                    title: action.confirm.title,
-                    content: action.confirm.message,
+                    title: escape(action.confirm.title),
+                    content: escape(action.confirm.message),
                     actions: {
                         confirm: function () {
                             post(action.href);
