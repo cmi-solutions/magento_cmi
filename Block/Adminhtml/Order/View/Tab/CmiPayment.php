@@ -121,6 +121,8 @@ class CmiPayment extends Template implements TabInterface
             'charged' => $transaction->hasKnownAmount() ? CmiProtocol::formatAmount($balance['total']) . ' ' . $transaction->text('currency_iso') : (string) __('not recorded (order paid with version 1.x)'),
             'converted' => $transaction->isConverted() ? CmiProtocol::formatAmount($transaction->number('amount_order')) . ' ' . $transaction->text('order_currency') : '',
             'refunded' => $balance['refunded'] > 0 ? CmiProtocol::formatAmount($balance['refunded']) . ' ' . $transaction->text('currency_iso') : '',
+            // After refunds: what remains charged (the amount charged is then shown struck through).
+            'remaining' => $balance['refunded'] > 0 && $transaction->hasKnownAmount() ? CmiProtocol::formatAmount(max(0.0, $balance['remaining'])) . ' ' . $transaction->text('currency_iso') : '',
             'trans_id' => (string) ($last['TransId'] ?? ''),
             'auth_code' => (string) ($last['AuthCode'] ?? ''),
             'card' => $transaction->cardLastDigits() !== '' ? trim($transaction->cardBrand() . ' **** ' . $transaction->cardLastDigits()) : '',

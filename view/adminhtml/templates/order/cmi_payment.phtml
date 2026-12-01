@@ -31,7 +31,15 @@ $panel = $block->getPanel();
             <tbody>
             <tr><th><?= $escaper->escapeHtml(__('CMI OrderId')) ?></th><td id="cmi-oid"><?= $escaper->escapeHtml($panel['oid']) ?></td></tr>
             <tr><th><?= $escaper->escapeHtml(__('State at CMI')) ?></th><td id="cmi-state" data-state="<?= $escaper->escapeHtmlAttr($panel['state']) ?>"><?= $escaper->escapeHtml($panel['state_label']) ?></td></tr>
-            <tr><th><?= $escaper->escapeHtml(__('Amount charged by CMI')) ?></th><td><?= $escaper->escapeHtml($panel['charged']) ?><?php if ($panel['converted'] !== ''): ?> (<?= $escaper->escapeHtml($panel['converted']) ?>)<?php endif; ?></td></tr>
+            <tr><th><?= $escaper->escapeHtml(__('Amount charged by CMI')) ?></th><td>
+                <?php if ($panel['remaining'] !== ''): ?>
+                    <span style="text-decoration: line-through; color: #8a8a8a;"><?= $escaper->escapeHtml($panel['charged']) ?></span>
+                    <strong id="cmi-remaining"><?= $escaper->escapeHtml($panel['remaining']) ?></strong>
+                <?php else: ?>
+                    <?= $escaper->escapeHtml($panel['charged']) ?>
+                <?php endif; ?>
+                <?php if ($panel['converted'] !== ''): ?> (<?= $escaper->escapeHtml($panel['converted']) ?>)<?php endif; ?>
+            </td></tr>
             <?php if ($panel['refunded'] !== ''): ?>
                 <tr><th><?= $escaper->escapeHtml(__('Refunded on CMI')) ?></th><td><?= $escaper->escapeHtml($panel['refunded']) ?></td></tr>
             <?php endif; ?>
