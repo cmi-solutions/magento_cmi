@@ -10,6 +10,13 @@
     <type name="Magento\Sales\Block\Adminhtml\Order\View">
         <plugin name="cmi_payment_order_view_buttons" type="CMI\Payment\Plugin\OrderViewButtons"/>
     </type>
+    <!-- Orders grid: the total of a refunded CMI order struck through, then what remains. -->
+    <type name="Magento\Sales\Ui\Component\Listing\Column\Price">
+        <plugin name="cmi_payment_refunded_grid_totals" type="CMI\Payment\Plugin\RefundedGridTotals"/>
+    </type>
+    <type name="Magento\Sales\Ui\Component\Listing\Column\PurchasedPrice">
+        <plugin name="cmi_payment_refunded_grid_totals" type="CMI\Payment\Plugin\RefundedGridTotals"/>
+    </type>
     <!-- Warning on every admin page while CMI is offered on its test platform. -->
     <type name="Magento\Framework\Notification\MessageList">
         <arguments>
