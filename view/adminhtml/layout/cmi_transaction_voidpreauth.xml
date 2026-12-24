@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * CMI payment module for Magento 2: a CMI action opened with a link (Magento 2.0's orders grid).
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="content">
+            <block class="Magento\Backend\Block\Template" name="cmi.action.confirm" template="CMI_Payment::action_confirm.phtml"/>
+        </referenceContainer>
+    </body>
+</page>

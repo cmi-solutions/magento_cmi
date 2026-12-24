@@ -1,0 +1,22 @@
+<?php
+/**
+ * CMI payment module for Magento 2: confirmation of a CMI action opened with a link (Magento 2.0's
+ * orders grid); its button posts the action.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+
+/** @var \Magento\Backend\Block\Template $block */
+$actionUrl = (string) $block->getData('action_url');
+if ($actionUrl === '') {
+    return;
+}
+?>
+<section class="admin__page-section cmi-action-confirm" style="max-width: 640px;">
+    <p><?= $block->escapeHtml((string) $block->getData('message')) ?></p>
+    <form method="post" action="<?= $block->escapeUrl($actionUrl) ?>" style="margin-top: 20px;">
+        <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getFormKey()) ?>">
+        <button type="submit" class="action-primary" id="cmi-action-submit"><span><?= $block->escapeHtml((string) $block->getData('button')) ?></span></button>
+        <a class="action-secondary" href="<?= $block->escapeUrl((string) $block->getData('back_url')) ?>" style="margin-left: 10px;"><?= $block->escapeHtml(__('Back')) ?></a>
+    </form>
+</section>

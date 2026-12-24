@@ -1,0 +1,87 @@
+# Test bench of the version_2.0 package: Magento 2.2.11 (PHP 7.1) and 2.0.18 (PHP 5.6) with a mock
+# of CMI (payment page + XML API over HTTPS). See tests/e2e/README.md.
+name: cmi-magento-e2e
+
+x-magento: &magento
+  volumes:
+    - ./mock/caddy-data:/cmi-ca:ro
+  environment:
+    CMI_BENCH: "1"
+
+services:
+  # MySQL 5.6, supported by every Magento 2.0 to 2.2 release.
+  mysql56:
+    image: mysql:5.6
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ./mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-proot"]
+      interval: 5s
+      retries: 40
+
+  m2211:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "7.1"
+        MAGENTO_VERSION: "2.2.11"
+        COMPOSER_FLAGS: "--no-plugins"
+        COMPOSER_PREPARE: "php /usr/local/bin/lock-plugins.php composer.lock"
+    image: cmi-bench/magento:2.2.11
+    depends_on:
+      mysql56:
+        condition: service_healthy
+    ports:
+      - "8097:80"
+
+  m2018:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "5.6"
+        MAGENTO_VERSION: "2.0.18"
+        COMPOSER_FLAGS: "--no-plugins"
+        COMPOSER_PREPARE: "php /usr/local/bin/lock-plugins.php composer.lock"
+    image: cmi-bench/magento:2.0.18
+    depends_on:
+      mysql56:
+        condition: service_healthy
+    ports:
+      - "8098:80"
+
+  # Mock of CMI: payment page (/fim/est3Dgate) and XML API (/fim/api), plain HTTP inside.
+  cmi-app:
+    image: cmi-bench/magento:2.4.9
+    working_dir: /app
+    entrypoint: ["php", "-S", "0.0.0.0:8000", "/app/mock/server.php"]
+    # The customer's browser opens the payment page here (http://localhost:8090/fim/est3Dgate).
+    ports:
+      - "8090:8000"
+    volumes:
+      - ./mock:/app/mock
+      - ../..:/app/module:ro
+    environment:
+      PHP_CLI_SERVER_WORKERS: "4"
+      CMI_STORE_KEY: TEST_store_key_2026
+      CMI_API_USER: apiuser
+      CMI_API_PASSWORD: apipass
+      # The shops as seen from inside the network (callbacks).
+      # (m249 is the 2.4.9 shop of the version_2.4 bench, kept for manual tests when it runs.)
+      SHOP_HOSTS: "localhost:8097=m2211:80,localhost:8098=m2018:80,localhost:8091=m249:80"
+
+  # HTTPS in front of the mock (the module only calls an https:// API).
+  cmi:
+    image: caddy:2
+    depends_on:
+      - cmi-app
+    command: caddy reverse-proxy --from cmi.test --to cmi-app:8000 --internal-certs
+    volumes:
+      - ./mock/caddy-data:/data
+    networks:
+      default:
+        aliases:
+          - cmi.test

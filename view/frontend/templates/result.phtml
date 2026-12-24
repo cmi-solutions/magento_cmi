@@ -1,0 +1,42 @@
+<?php
+/**
+ * CMI payment module for Magento 2: the payment result page (not paid, or being confirmed).
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+
+/** @var \Magento\Framework\View\Element\Template $block */
+$result = (array) $block->getData('result');
+if (!$result) {
+    return;
+}
+$warning = in_array($result['state'], ['failed', 'client_cancelled'], true);
+?>
+<div class="cmi-payment-result" id="cmi-payment-result" data-state="<?= $block->escapeHtml($result['state']) ?>">
+    <p><?= $block->escapeHtml(__('Order number: %1', $result['increment_id'])) ?></p>
+    <div class="message <?= $warning ? 'warning' : 'info' ?>">
+        <div><?= $block->escapeHtml($result['message']) ?></div>
+    </div>
+    <div class="actions-toolbar">
+        <div class="primary">
+            <?php if ($result['retry_url']): ?>
+                <form id="cmi-pay-again" method="post" action="<?= $block->escapeUrl($result['retry_url']) ?>">
+                    <input type="hidden" name="form_key" value="<?= $block->escapeHtml($result['form_key']) ?>">
+                    <?php foreach ($result['retry_fields'] as $name => $value): ?>
+                        <input type="hidden" name="<?= $block->escapeHtml($name) ?>" value="<?= $block->escapeHtml($value) ?>">
+                    <?php endforeach; ?>
+                    <button type="submit" class="action primary"><span><?= $block->escapeHtml(__('Pay again by card')) ?></span></button>
+                </form>
+            <?php elseif ($result['confirming']): ?>
+                <a class="action primary" href="<?= $block->escapeUrl($result['refresh_url']) ?>">
+                    <span><?= $block->escapeHtml(__('Refresh')) ?></span>
+                </a>
+            <?php endif; ?>
+        </div>
+        <div class="secondary">
+            <a class="action" href="<?= $block->escapeUrl($block->getUrl('sales/order/history')) ?>"><span><?= $block->escapeHtml(__('See my orders')) ?></span></a>
+            &middot;
+            <a class="action" href="<?= $block->escapeUrl($block->getUrl('contact')) ?>"><span><?= $block->escapeHtml(__('Contact us')) ?></span></a>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,29 @@
+<?php
+
+/**
+ * CMI payment module for Magento 2.
+ *
+ * @author    CMI
+ * @license   https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+
+namespace CMI\Payment\Controller\Index;
+
+use Magento\Framework\App\Action\Action;
+use Magento\Framework\Controller\ResultFactory;
+use Magento\Framework\Controller\ResultInterface;
+
+/**
+ * Addresses of version 1.x without an order (cmiecom/index/returnto, the old "back to the shop"
+ * link, and cmiecom/index/index): the customer goes to the home page.
+ */
+class Index extends Action
+{
+    /**
+     * @return \Magento\Framework\Controller\ResultInterface
+     */
+    public function execute()
+    {
+        return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)->setPath('');
+    }
+}

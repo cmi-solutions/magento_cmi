@@ -1,0 +1,25 @@
+<?php
+/**
+ * CMI payment module for Magento 2: "Pay again" in the customer's order details.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+
+/** @var \CMI\Payment\Block\PayAgain $block */
+$url = $block->getRetryUrl();
+if ($url === '') {
+    return;
+}
+?>
+<div class="message warning cmi-pay-again">
+    <div>
+        <?= $block->escapeHtml(__('The card payment of this order was not completed.')) ?>
+        <form method="post" action="<?= $block->escapeUrl($url) ?>" style="display: inline;">
+            <input type="hidden" name="form_key" value="<?= $block->escapeHtml($block->getPayAgainFormKey()) ?>">
+            <?php foreach ($block->getRetryFields() as $name => $value): ?>
+                <input type="hidden" name="<?= $block->escapeHtml($name) ?>" value="<?= $block->escapeHtml($value) ?>">
+            <?php endforeach; ?>
+            <button type="submit" class="action primary"><span><?= $block->escapeHtml(__('Pay again by card')) ?></span></button>
+        </form>
+    </div>
+</div>
