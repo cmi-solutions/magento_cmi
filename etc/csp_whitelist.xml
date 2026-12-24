@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * CMI payment module for Magento 2.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+-->
+<csp_whitelist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Csp:etc/csp_whitelist.xsd">
+    <policies>
+        <!-- The payment form posts to CMI's payment page; the card logos come from the module. -->
+        <policy id="form-action">
+            <values>
+                <value id="cmi_payment" type="host">https://payment.cmi.co.ma</value>
+                <value id="cmi_testpayment" type="host">https://testpayment.cmi.co.ma</value>
+            </values>
+        </policy>
+    </policies>
+</csp_whitelist>
