@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * CMI payment module for Magento 2: the Refund page of the CMI actions.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="content">
+            <block class="Magento\Backend\Block\Template" name="cmi.refund" template="CMI_Payment::refund.phtml"/>
+        </referenceContainer>
+    </body>
+</page>

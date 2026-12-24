@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * CMI payment module for Magento 2.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="sales_order_tabs">
+            <action method="addTabAfter">
+                <argument name="name" xsi:type="string">cmi_payment</argument>
+                <argument name="block" xsi:type="string">CMI\Payment\Block\Adminhtml\Order\View\Tab\CmiPayment</argument>
+                <argument name="after" xsi:type="string">order_info</argument>
+            </action>
+        </referenceBlock>
+    </body>
+</page>

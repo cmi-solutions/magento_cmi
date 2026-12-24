@@ -1,0 +1,89 @@
+# Test bench of the version_2.3 package: Magento 2.3.7-p4 (PHP 7.4) and 2.3.0 (PHP 7.2) with a mock
+# of CMI (payment page + XML API over HTTPS). See tests/e2e/README.md.
+name: cmi-magento-e2e
+
+x-magento: &magento
+  volumes:
+    - ./mock/caddy-data:/cmi-ca:ro
+  environment:
+    CMI_BENCH: "1"
+
+services:
+  # MySQL 5.7, supported by every Magento 2.3 release.
+  mysql57:
+    image: mysql:5.7
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ./mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-proot"]
+      interval: 5s
+      retries: 40
+
+  m237:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "7.4"
+        MAGENTO_VERSION: "2.3.7-p4"
+        COMPOSER_FLAGS: "--no-plugins"
+    image: cmi-bench/magento:2.3.7-p4
+    depends_on:
+      mysql57:
+        condition: service_healthy
+    ports:
+      - "8095:80"
+
+  m230:
+    <<: *magento
+    build:
+      context: .
+      args:
+        PHP_VERSION: "7.2"
+        MAGENTO_VERSION: "2.3.0"
+        COMPOSER_FLAGS: "--no-plugins"
+        COMPOSER_PREPARE: >-
+          composer require --no-update magento/magento-composer-installer:^0.2
+          && composer update magento/magento-composer-installer composer/composer
+          --with-dependencies --no-security-blocking --no-install --no-interaction --no-progress --no-plugins
+    image: cmi-bench/magento:2.3.0
+    depends_on:
+      mysql57:
+        condition: service_healthy
+    ports:
+      - "8096:80"
+
+  # Mock of CMI: payment page (/fim/est3Dgate) and XML API (/fim/api), plain HTTP inside.
+  cmi-app:
+    image: cmi-bench/magento:2.4.9
+    working_dir: /app
+    entrypoint: ["php", "-S", "0.0.0.0:8000", "/app/mock/server.php"]
+    # The customer's browser opens the payment page here (http://localhost:8090/fim/est3Dgate).
+    ports:
+      - "8090:8000"
+    volumes:
+      - ./mock:/app/mock
+      - ../..:/app/module:ro
+    environment:
+      PHP_CLI_SERVER_WORKERS: "4"
+      CMI_STORE_KEY: TEST_store_key_2026
+      CMI_API_USER: apiuser
+      CMI_API_PASSWORD: apipass
+      # The shops as seen from inside the network (callbacks).
+      # (m249 is the 2.4.9 shop of the version_2.4 bench, kept for manual tests when it runs.)
+      SHOP_HOSTS: "localhost:8095=m237:80,localhost:8096=m230:80,localhost:8091=m249:80"
+
+  # HTTPS in front of the mock (the module only calls an https:// API).
+  cmi:
+    image: caddy:2
+    depends_on:
+      - cmi-app
+    command: caddy reverse-proxy --from cmi.test --to cmi-app:8000 --internal-certs
+    volumes:
+      - ./mock/caddy-data:/data
+    networks:
+      default:
+        aliases:
+          - cmi.test

@@ -1,0 +1,12 @@
+<!--
+/**
+ * CMI payment module for Magento 2: the CMI actions of an order in the orders grid, as buttons.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+-->
+<div class="cmi-grid-actions" style="display: flex; flex-wrap: wrap; gap: 5px;"
+     data-bind="foreach: $col.getVisibleActions($row()._rowIndex)">
+    <button type="button" style="padding: 0.5rem 1rem; font-size: 1.2rem; line-height: 1.4; white-space: nowrap;"
+            data-bind="text: label, attr: {'data-cmi-action': index, title: label}, css: $col.cmiButtonClass($data), click: $col.runCmiAction.bind($col), clickBubble: false"></button>
+</div>

@@ -1,0 +1,104 @@
+<?php
+/**
+ * CMI payment module for Magento 2: "CMI payment" tab of the order page.
+ *
+ * @license https://opensource.org/licenses/AFL-3.0 Academic Free License 3.0 (AFL-3.0)
+ */
+
+/** @var \CMI\Payment\Block\Adminhtml\Order\View\Tab\CmiPayment $block */
+$panel = $block->getPanel();
+?>
+<section class="admin__page-section cmi-payment">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $block->escapeHtml(__('CMI payment')) ?></span>
+        <?php if (!empty($panel['test'])): ?>
+            <span class="cmi-test-badge" style="display: inline-block; margin-left: 10px; padding: 1px 8px; border: 1px solid #e22626; border-radius: 3px; color: #e22626; font-size: 1.2rem; font-weight: 600; text-transform: uppercase; vertical-align: middle;"><?= $block->escapeHtml(__('Test mode')) ?></span>
+        <?php endif; ?>
+    </div>
+    <?php if (!$panel): ?>
+        <p><?= $block->escapeHtml(__('No CMI payment was recorded for this order yet.')) ?></p>
+    <?php else: ?>
+        <?php if ($panel['preauth_days'] > 0): ?>
+            <div class="message message-warning">
+                <?= $block->escapeHtml(__('This pre-authorization is %1 days old. Before confirming it, consider informing the customer, to reduce the risk of a chargeback.', $panel['preauth_days'])) ?>
+            </div>
+        <?php endif; ?>
+        <?php if ($panel['hint'] !== ''): ?>
+            <div class="message message-notice"><?= $block->escapeHtml($panel['hint']) ?></div>
+        <?php endif; ?>
+        <table class="admin__table-secondary">
+            <tbody>
+            <tr><th><?= $block->escapeHtml(__('CMI OrderId')) ?></th><td id="cmi-oid"><?= $block->escapeHtml($panel['oid']) ?></td></tr>
+            <tr><th><?= $block->escapeHtml(__('State at CMI')) ?></th><td id="cmi-state" data-state="<?= $block->escapeHtmlAttr($panel['state']) ?>"><?= $block->escapeHtml($panel['state_label']) ?></td></tr>
+            <tr><th><?= $block->escapeHtml(__('Amount charged by CMI')) ?></th><td>
+                <?php if ($panel['remaining'] !== ''): ?>
+                    <span style="text-decoration: line-through; color: #8a8a8a;"><?= $block->escapeHtml($panel['charged']) ?></span>
+                    <strong id="cmi-remaining"><?= $block->escapeHtml($panel['remaining']) ?></strong>
+                <?php else: ?>
+                    <?= $block->escapeHtml($panel['charged']) ?>
+                <?php endif; ?>
+                <?php if ($panel['converted'] !== ''): ?> (<?= $block->escapeHtml($panel['converted']) ?>)<?php endif; ?>
+            </td></tr>
+            <?php if ($panel['refunded'] !== ''): ?>
+                <tr><th><?= $block->escapeHtml(__('Refunded on CMI')) ?></th><td><?= $block->escapeHtml($panel['refunded']) ?></td></tr>
+            <?php endif; ?>
+            <?php if ($panel['trans_id'] !== ''): ?>
+                <tr><th><?= $block->escapeHtml(__('TransId')) ?></th><td><?= $block->escapeHtml($panel['trans_id']) ?></td></tr>
+            <?php endif; ?>
+            <?php if ($panel['auth_code'] !== ''): ?>
+                <tr><th><?= $block->escapeHtml(__('AuthCode')) ?></th><td><?= $block->escapeHtml($panel['auth_code']) ?></td></tr>
+            <?php endif; ?>
+            <?php if ($panel['card'] !== ''): ?>
+                <tr><th><?= $block->escapeHtml(__('Card')) ?></th><td><?= $block->escapeHtml($panel['card']) ?></td></tr>
+            <?php endif; ?>
+            <?php if ($panel['legacy']): ?>
+                <tr><th><?= $block->escapeHtml(__('Version 1.x')) ?></th><td><?= $block->escapeHtml(__('Paid with version 1.x of the module: click Check CMI to read its state at CMI.')) ?></td></tr>
+            <?php endif; ?>
+            </tbody>
+        </table>
+
+        <?php if ($panel['actions']): ?>
+            <div class="actions" style="margin: 15px 0;">
+                <?php if (in_array('confirm', $panel['actions'], true)): ?>
+                    <form method="post" action="<?= $block->escapeUrl($panel['confirm_url']) ?>" style="display: inline;"
+                          onsubmit="return confirm('<?= $block->escapeJs(__('Capture this pre-authorized payment on CMI? The order is invoiced.')) ?>');">
+                        <input type="hidden" name="form_key" value="<?= $block->escapeHtmlAttr($block->getFormKey()) ?>">
+                        <button type="submit" class="action-primary" id="cmi-confirm"><span><?= $block->escapeHtml(__('Confirm')) ?></span></button>
+                    </form>
+                <?php endif; ?>
+                <?php if (in_array('void', $panel['actions'], true)): ?>
+                    <form method="post" action="<?= $block->escapeUrl($panel['void_url']) ?>" style="display: inline;"
+                          onsubmit="return confirm('<?= $block->escapeJs(__('Void this pre-authorization on CMI and cancel the order? The customer will not be charged.')) ?>');">
+                        <input type="hidden" name="form_key" value="<?= $block->escapeHtmlAttr($block->getFormKey()) ?>">
+                        <button type="submit" class="action-secondary" id="cmi-void"><span><?= $block->escapeHtml(__('Void')) ?></span></button>
+                    </form>
+                <?php endif; ?>
+                <?php if (in_array('refund', $panel['actions'], true)): ?>
+                    <a class="action-secondary" id="cmi-refund" href="<?= $block->escapeUrl($panel['refund_url']) ?>"
+                       data-mage-init="<?= $block->escapeHtmlAttr((string) json_encode(['CMI_Payment/js/action-button' => ['href' => $panel['refund_url'], 'label' => (string) __('Refund'), 'refund' => true, 'title' => (string) __('Refund on CMI: order #%1', $block->getOrder()->getIncrementId())]])) ?>"><span><?= $block->escapeHtml(__('Refund')) ?></span></a>
+                <?php endif; ?>
+                <?php if (in_array('check', $panel['actions'], true)): ?>
+                    <form method="post" action="<?= $block->escapeUrl($panel['check_url']) ?>" style="display: inline;">
+                        <input type="hidden" name="form_key" value="<?= $block->escapeHtmlAttr($block->getFormKey()) ?>">
+                        <button type="submit" class="action-secondary" id="cmi-check"><span><?= $block->escapeHtml(__('Check CMI')) ?></span></button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($panel['logs']): ?>
+            <div class="admin__page-section-item-title"><span class="title"><?= $block->escapeHtml(__('Payment history')) ?></span></div>
+            <table class="data-table admin__table-primary" id="cmi-history">
+                <thead><tr><th><?= $block->escapeHtml(__('Date')) ?></th><th><?= $block->escapeHtml(__('Message')) ?></th></tr></thead>
+                <tbody>
+                <?php foreach ($panel['logs'] as $log): ?>
+                    <tr class="cmi-log-<?= $block->escapeHtmlAttr($log['level']) ?>">
+                        <td style="white-space: nowrap;"><?= $block->escapeHtml($block->formatDate($log['created_at'], \IntlDateFormatter::MEDIUM, true)) ?></td>
+                        <td><?= $block->escapeHtml($log['message']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    <?php endif; ?>
+</section>
